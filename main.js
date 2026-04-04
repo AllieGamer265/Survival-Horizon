@@ -322,7 +322,8 @@ function saveGame() {
     const saveData = {
         player: {
             x: player.x, y: player.y, health: player.health,
-            hunger: player.hunger, inventory: player.inventory
+            hunger: player.hunger, inventory: player.inventory,
+            gameTime: player.gameTime, gameDay: player.gameDay
         },
         gameObjects: gameObjects
     };
@@ -338,8 +339,8 @@ function loadSaveOrInitWorld() {
             // Fix si viene de save viejo
             player.inventory.meat = player.inventory.meat || 0;
             player.inventory.cookedMeat = player.inventory.cookedMeat || 0;
-            player.gameTime = player.gameTime || 8;
-            player.gameDay = player.gameDay || 1;
+            player.gameTime = data.player.gameTime ?? 8;
+            player.gameDay = data.player.gameDay ?? 1;
 
             gameObjects = data.gameObjects;
             
