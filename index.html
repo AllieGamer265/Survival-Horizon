@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Survival World - Top Down</title>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Survival Horizon</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+
   <div id="game-container">
+    <!-- El Canvas donde se dibuja el videojuego -->
     <canvas id="game-canvas"></canvas>
     
     <!-- UI Overlay que va encima del canvas -->
@@ -47,6 +47,10 @@
           <div class="inv-icon">🧶</div>
           <div id="wool-count" class="inv-count">0</div>
         </div>
+        <div class="inv-slot tooltip" id="carrot-slot" data-tooltip="Zanahorias (C para equipar)" style="cursor:pointer;">
+          <div class="inv-icon">🥕</div>
+          <div id="carrot-count" class="inv-count">0</div>
+        </div>
         <div class="inv-slot tooltip" data-tooltip="Carne Cruda">
           <div class="inv-icon">🥩</div>
           <div id="meat-count" class="inv-count">0</div>
@@ -58,29 +62,28 @@
       </div>
 
       <!-- Botón visible por si la tecla B falla por focus -->
-      <button id="btn-open-build" style="position: absolute; bottom: 110px; right: 20px; background: #00ffaa; color: black; border: none; padding: 12px 24px; border-radius: 12px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.5); font-size: 1.1rem; transition: transform 0.2s;">
-        🔨 Construir (B)
+      <button id="btn-open-build" style="position: absolute; bottom: 100px; left: 50%; transform: translateX(-50%); padding: 15px 30px; font-size: 1.2rem; font-weight: bold; background: #2ecc71; border: none; border-radius: 12px; color: white; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.5);">
+         🔨 Construir (B)
       </button>
 
       <!-- Instrucciones en pantalla -->
       <div id="controls-hint">
-        🎮 <strong>WASD</strong> Moverse  |  ⚒️ <strong>ESPACIO</strong> Atacar/Cocinar  |  🔨 <strong>B</strong> Construir  |  🍖 <strong>E</strong> Comer
+        🎮 <strong>WASD</strong> Moverse  |  ⚒️ <strong>ESPACIO</strong> Atacar/Cocinar/Usar  |  🔨 <strong>B</strong> Construir  |  🍖 <strong>E</strong> Comer | 🥕 <strong>C</strong> Sacar Zanahoria
       </div>
 
       <!-- Menú de Crafteo Secreto -->
       <div id="build-menu" class="hidden">
-        <h3>🛠️ MESA DE CONSTRUCCIÓN</h3>
-        <p class="subtitle">Haz clic en un objeto y colócalo en el mundo. Presiona 'B' o 'ESC' para cerrar.</p>
-        <div class="build-grid">
+        <h2>Mesa de Construcción</h2>
+        <div id="build-grid">
           <div class="build-item" data-type="piso" data-wood="2" data-stone="0">
             <span class="emoji">🟫</span>
-            <span class="name">Piso de Madera</span>
+            <span class="name">Piso Madera</span>
             <span class="cost">2 🪵</span>
           </div>
-          <div class="build-item" data-type="muro" data-wood="5" data-stone="0">
-            <span class="emoji">🧱</span>
-            <span class="name">Muro de Madera</span>
-            <span class="cost">5 🪵</span>
+          <div class="build-item" data-type="muro" data-wood="4" data-stone="0">
+            <span class="emoji">🪵</span>
+            <span class="name">Muro Madera</span>
+            <span class="cost">4 🪵</span>
           </div>
           <div class="build-item" data-type="muro_piedra" data-wood="0" data-stone="6">
             <span class="emoji">🪨</span>
@@ -110,8 +113,27 @@
         </div>
       </div>
 
+      <!-- Cofre UI -->
+      <div id="chest-menu" class="hidden" style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(20,20,25,0.95); padding:20px; border-radius:12px; border:2px solid #555; color:white; min-width:400px; z-index: 1000; display:flex; flex-direction:column; gap:15px; text-align:center; box-shadow: 0 10px 30px rgba(0,0,0,0.8);">
+          <h2>📦 Cofre Abierto</h2>
+          <div style="display:flex; justify-content:space-between; gap:20px;">
+             <div style="flex:1; background:rgba(0,0,0,0.5); padding:10px; border-radius:8px;">
+                 <h3>Tu Mochila</h3>
+                 <div id="chest-player-inv" style="display:flex; flex-direction:column; gap:8px; text-align:left; font-size:1.1rem;">
+                 </div>
+             </div>
+             <div style="flex:1; background:rgba(0,0,0,0.5); padding:10px; border-radius:8px;">
+                 <h3>Adentro</h3>
+                 <div id="chest-box-inv" style="display:flex; flex-direction:column; gap:8px; text-align:left; font-size:1.1rem;">
+                 </div>
+             </div>
+          </div>
+          <button id="btn-close-chest" style="background:#e74c3c; border:none; padding:10px; color:white; font-weight:bold; border-radius:8px; cursor:pointer;">Cerrar (Escape)</button>
+      </div>
+
     </div>
   </div>
+
   <script type="module" src="/main.js"></script>
 </body>
 </html>
