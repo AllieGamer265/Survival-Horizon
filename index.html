@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Survival World - Top Down</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+    
+    <!-- UI Overlay que va encima del canvas -->
+    <div id="ui-layer">
+      <!-- Barra de vida y hambre -->
+      <div id="player-stats">
+        <div class="stat tooltip" data-tooltip="Salud">
+          <span class="icon">❤️</span> 
+          <div class="bar-bg"><div id="health-bar" class="bar-fill health" style="width: 100%"></div></div>
+        </div>
+        <div class="stat tooltip" data-tooltip="Hambre">
+          <span class="icon">🍗</span> 
+          <div class="bar-bg"><div id="hunger-bar" class="bar-fill hunger" style="width: 100%"></div></div>
+        </div>
+      </div>
+      
+      <!-- Inventario -->
+      <div id="inventory">
+        <div class="inv-slot tooltip" data-tooltip="Madera">
+          <div class="inv-icon">🪵</div>
+          <div id="wood-count" class="inv-count">0</div>
+        </div>
+        <div class="inv-slot tooltip" data-tooltip="Piedra">
+          <div class="inv-icon">🪨</div>
+          <div id="stone-count" class="inv-count">0</div>
+        </div>
+      </div>
+
+      <!-- Botón visible por si la tecla B falla por focus -->
+      <button id="btn-open-build" style="position: absolute; bottom: 110px; right: 20px; background: #00ffaa; color: black; border: none; padding: 12px 24px; border-radius: 12px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.5); font-size: 1.1rem; transition: transform 0.2s;">
+        🔨 Construir (B)
+      </button>
+
+      <!-- Instrucciones en pantalla -->
+      <div id="controls-hint">
+        🎮 <strong>WASD</strong> Moverse &nbsp;|&nbsp; ⚒️ <strong>ESPACIO / Click</strong> Intercambiar &nbsp;|&nbsp; 🔨 <strong>B</strong> Construir
+      </div>
+
+      <!-- Menú de Crafteo Secreto -->
+      <div id="build-menu" class="hidden">
+        <h3>🛠️ MESA DE CONSTRUCCIÓN</h3>
+        <p class="subtitle">Haz clic en un objeto y colócalo en el mundo. Presiona 'B' o 'ESC' para cerrar.</p>
+        <div class="build-grid">
+          <div class="build-item" data-type="piso" data-wood="2" data-stone="0">
+            <span class="emoji">🟫</span>
+            <span class="name">Piso de Madera</span>
+            <span class="cost">2 🪵</span>
+          </div>
+          <div class="build-item" data-type="muro" data-wood="5" data-stone="0">
+            <span class="emoji">🧱</span>
+            <span class="name">Muro de Madera</span>
+            <span class="cost">5 🪵</span>
+          </div>
+          <div class="build-item" data-type="muro_piedra" data-wood="0" data-stone="6">
+            <span class="emoji">🪨</span>
+            <span class="name">Muro de Piedra</span>
+            <span class="cost">6 🪨</span>
+          </div>
+          <div class="build-item" data-type="fogata" data-wood="10" data-stone="5">
+            <span class="emoji">🔥</span>
+            <span class="name">Fogata (Fogón)</span>
+            <span class="cost">10 🪵 | 5 🪨</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+  <script type="module" src="/main.js"></script>
+</body>
+</html>
