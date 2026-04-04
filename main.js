@@ -24,9 +24,15 @@ let mouseWorldX = 0;
 let mouseWorldY = 0;
 
 // === COLISIONES GLOBALES ===
-function isColliding(nextX, nextY, w, h) {
+function isColliding(nextX, nextY, w, h, isZombie = false) {
     for(let obj of gameObjects) {
       if (obj.type === 'piso' || obj.type === 'pig' || obj.type === 'sheep' || obj.type === 'trampa') continue; 
+      // Los jugadores no chocan con zombies (se atraviesan pero reciben dano), pero los zombies si chocan con otros zombies (opcional)
+      if (obj.type === 'zombie' && !isZombie) continue; 
+      
+      // Puertas abiertas no bloquean paso
+      if (obj.type === 'puerta' && obj.isOpen) continue;
+
       let hitW = obj.size, hitH = obj.size, hitX = obj.x, hitY = obj.y;
       if (obj.type === 'tree') { hitW = obj.size * 0.3; hitH = obj.size * 0.3; hitX = obj.x + (obj.size - hitW)/2; hitY = obj.y + obj.size - hitH; }
       if (nextX < hitX + hitW && nextX + w > hitX && nextY < hitY + hitH && nextY + h > hitY) return true;
@@ -115,6 +121,12 @@ const player = {
              return; 
          }
          if (target.type === 'cofre') { openChestUI(target); return; }
+         if (target.type === 'puerta') {
+             target.isOpen = !target.isOpen;
+             this.messageText = target.isOpen ? "Puerta Abierta" : "Puerta Cerrada";
+             this.messageTimer = 30;
+             return;
+         }
          if (target.type === 'cama') {
              if (this.gameTime > 18 || this.gameTime < 5) {
                  this.isSleeping = true; this.sleepTimer = 60; 
@@ -199,16 +211,19 @@ function cancelBuildMode() { buildMode = null; document.querySelectorAll('.build
 function placeStructure() {
     const snapSize = TILE_SIZE; const placedX = Math.floor(mouseWorldX / snapSize) * snapSize; const placedY = Math.floor(mouseWorldY / snapSize) * snapSize;
     if (buildMode.type === 'remove') {
-        const index = gameObjects.findLastIndex(o => o.x === placedX && o.y === placedY && (o.isPlayerBuilt || o.type==='cofre'));
+        const index = gameObjects.findLastIndex(o => o.x === placedX && o.y === placedY && (o.isPlayerBuilt || o.type==='cofre' || o.type==='puerta'));
         if (index > -1) {
             player.inventory.wood += 1;
-            // Si rompemos un cofre perdemos lo de adentro de momento (Para no hacer esto mas largo y complejo por ahora)
             gameObjects.splice(index, 1); updateInventoryUI();
         }
         return;
     }
     if (player.inventory.wood < buildMode.wood || player.inventory.stone < buildMode.stone || player.inventory.wool < buildMode.wool) { cancelBuildMode(); return; }
-    gameObjects.push({ type: buildMode.type, x: placedX, y: placedY, size: snapSize, health: 10, isPlayerBuilt: true });
+    
+    const newObj = { type: buildMode.type, x: placedX, y: placedY, size: snapSize, health: 10, isPlayerBuilt: true };
+    if (buildMode.type === 'puerta') newObj.isOpen = false;
+    
+    gameObjects.push(newObj);
     player.inventory.wood -= buildMode.wood; player.inventory.stone -= buildMode.stone; player.inventory.wool -= buildMode.wool; updateInventoryUI();
 }
 
@@ -312,7 +327,13 @@ function hitObject(idx) {
         if(obj.type === 'rock') player.inventory.stone += Math.floor(Math.random() * 2) + 1;
         if(obj.type === 'muro') player.inventory.wood += 1;
         if(obj.type === 'muro_piedra') player.inventory.stone += 1;
+        if(obj.type === 'puerta') player.inventory.wood += 2;
         if(obj.type === 'cofre') player.inventory.wood += 1;
+
+        if(obj.type === 'zombie') {
+            player.messageText = "¡Zombi exterminado!";
+            player.messageTimer = 30;
+        }
 
         if(obj.type === 'pig') {
             player.inventory.meat++; player.messageText = "🥩 ¡Lograste cazar!"; player.messageTimer = 40;
@@ -351,6 +372,30 @@ setInterval(() => {
     if (player.gameTime >= 24) { player.gameTime -= 24; player.gameDay++; }
     updateClockUI();
 
+    // Spawn de Zombies en la noche (19:00 a 05:00)
+    if(player.gameTime > 19 || player.gameTime < 5) {
+        if(Math.random() < 0.25) { // Probabilidad de spawn
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 500;
+            const sx = player.x + Math.cos(angle) * dist;
+            const sy = player.y + Math.sin(angle) * dist;
+            if(sx > 0 && sx < WORLD_SIZE && sy > 0 && sy < WORLD_SIZE) {
+                gameObjects.push({ type: 'zombie', x: sx, y: sy, size: 40, health: 4, hitTimer: 0 });
+            }
+        }
+    }
+
+    // Quemar zombies al amanecer
+    if(player.gameTime >= 6 && player.gameTime < 18) {
+        for(let i = gameObjects.length-1; i >= 0; i--) {
+            if(gameObjects[i].type === 'zombie') {
+                gameObjects[i].health -= 0.5;
+                gameObjects[i].hitTimer = 10;
+                if(gameObjects[i].health <= 0) gameObjects.splice(i, 1);
+            }
+        }
+    }
+
     player.hunger = Math.max(0, player.hunger - 0.2);
     if(player.hunger === 0) player.health = Math.max(0, player.health - 2); 
     
@@ -376,12 +421,28 @@ function drawObject(ctx, obj, camX, camY) {
        ctx.fillStyle = '#7f8c8d'; ctx.beginPath(); ctx.moveTo(rx, ry + obj.size); ctx.lineTo(rx + obj.size*0.3, ry + obj.size*0.2); ctx.lineTo(rx + obj.size*0.7, ry + obj.size*0.1); ctx.lineTo(rx + obj.size, ry + obj.size*0.8); ctx.closePath(); ctx.fill();
        ctx.fillStyle = '#95a5a6'; ctx.beginPath(); ctx.moveTo(rx + obj.size*0.2, ry + obj.size*0.8); ctx.lineTo(rx + obj.size*0.4, ry + obj.size*0.3); ctx.lineTo(rx + obj.size*0.6, ry + obj.size*0.4); ctx.closePath(); ctx.fill();
    } 
-   else if (obj.type === 'pig' || obj.type === 'sheep') {
+   else if (obj.type === 'pig' || obj.type === 'sheep' || obj.type === 'zombie') {
        let px = obj.destX - obj.x; let py = obj.destY - obj.y; let length = Math.hypot(px, py);
        let distPlayer = Math.hypot(player.x - obj.x, player.y - obj.y);
        let speed = 0;
        
-       if(obj.type === 'pig' && player.holdingCarrot && distPlayer < 350) {
+       if (obj.type === 'zombie') {
+           // Seguir al jugador
+           px = (player.x + player.width/2) - (obj.x + obj.size/2);
+           py = (player.y + player.height/2) - (obj.y + obj.size/2);
+           length = Math.hypot(px, py);
+           speed = 1.2; // Lento pero constante
+           
+           // Dano al jugador por contacto
+           if (distPlayer < 25 && (!player.hitCooldown || player.hitCooldown <= 0)) {
+               player.health -= 15;
+               player.hitCooldown = 20; // Medio segundo de invulnerabilidad
+               player.messageText = "¡Me atacaron! 🧟";
+               player.messageTimer = 30;
+           }
+           if (player.hitCooldown > 0) player.hitCooldown--;
+       }
+       else if(obj.type === 'pig' && player.holdingCarrot && distPlayer < 350) {
           // Zanahoria attraction override
           px = player.x - obj.x; py = player.y - obj.y; length = Math.hypot(px, py); speed = 1.0; 
           // Ojos/Corazones de amor si te persiguen
@@ -396,14 +457,17 @@ function drawObject(ctx, obj, camX, camY) {
 
        if (speed > 0 && length > 0) {
            const nextX = obj.x + (px/length) * speed; const nextY = obj.y + (py/length) * speed;
-           if (!isColliding(nextX, obj.y, obj.size, obj.size*0.8)) obj.x = nextX;
-           else { obj.walkTimer = 0; obj.destX = obj.x + (Math.random() - 0.5) * 200; }
-           if (!isColliding(obj.x, nextY, obj.size, obj.size*0.8)) obj.y = nextY;
-           else { obj.walkTimer = 0; obj.destY = obj.y + (Math.random() - 0.5) * 200; }
+           if (!isColliding(nextX, obj.y, obj.size, obj.size*0.8, obj.type==='zombie')) obj.x = nextX;
+           else if (obj.type !== 'zombie') { obj.walkTimer = 0; obj.destX = obj.x + (Math.random() - 0.5) * 200; }
+           
+           if (!isColliding(obj.x, nextY, obj.size, obj.size*0.8, obj.type==='zombie')) obj.y = nextY;
+           else if (obj.type !== 'zombie') { obj.walkTimer = 0; obj.destY = obj.y + (Math.random() - 0.5) * 200; }
        }
 
-       obj.walkTimer--;
-       if (obj.walkTimer <= 0) { obj.destX = Math.max(0, Math.min(obj.x + (Math.random() - 0.5) * 400, WORLD_SIZE-obj.size)); obj.destY = Math.max(0, Math.min(obj.y + (Math.random() - 0.5) * 400, WORLD_SIZE-obj.size)); obj.walkTimer = 90 + Math.random() * 150; }
+       if (obj.type !== 'zombie') {
+           obj.walkTimer--;
+           if (obj.walkTimer <= 0) { obj.destX = Math.max(0, Math.min(obj.x + (Math.random() - 0.5) * 400, WORLD_SIZE-obj.size)); obj.destY = Math.max(0, Math.min(obj.y + (Math.random() - 0.5) * 400, WORLD_SIZE-obj.size)); obj.walkTimer = 90 + Math.random() * 150; }
+       }
 
        if (!obj.hitTimer || obj.hitTimer <= 0) { for(let trap of gameObjects) { if(trap.type === 'trampa' && Math.hypot((obj.x+obj.size/2) - (trap.x+trap.size/2), (obj.y+obj.size/2) - (trap.y+trap.size/2)) < trap.size/2) { hitObject(gameObjects.indexOf(obj)); break; } } }
 
@@ -414,6 +478,15 @@ function drawObject(ctx, obj, camX, camY) {
            ctx.fillStyle = '#f368e0'; 
            if(isMovingRight) { ctx.fillRect(rx + obj.size - 8, ry + obj.size*0.3, 10, 12); ctx.fillStyle = '#222'; ctx.fillRect(rx + obj.size - 10, ry + 5, 4, 4); } 
            else { ctx.fillRect(rx - 2, ry + obj.size*0.3, 10, 12); ctx.fillStyle = '#222'; ctx.fillRect(rx + 6, ry + 5, 4, 4); }
+       } else if (obj.type === 'zombie') {
+           // Zombie: Verde podrido con ojos rojos
+           ctx.fillStyle = '#27ae60'; ctx.beginPath(); ctx.roundRect(rx, ry, obj.size, obj.size*0.9, 4); ctx.fill(); 
+           ctx.fillStyle = '#1e8449'; ctx.fillRect(rx, ry + obj.size*0.3, obj.size, 10); // Ropa rota
+           ctx.fillStyle = '#ff0000'; ctx.fillRect(rx + (isMovingRight?25:5), ry + 8, 8, 8); // Ojos rojos
+           if (player.gameTime >= 6 && player.gameTime < 18) {
+               // Efecto quemado
+               ctx.fillStyle = '#f39c12'; ctx.font='20px Inter'; ctx.fillText('🔥', rx+obj.size/2-10, ry-5);
+           }
        } else {
            ctx.fillStyle = '#ecf0f1'; ctx.beginPath(); ctx.roundRect(rx, ry, obj.size, obj.size*0.8, 12); ctx.fill(); 
            ctx.fillStyle = '#bdc3c7'; ctx.beginPath(); ctx.arc(rx+obj.size/2, ry+obj.size*0.4, obj.size*0.4, 0, Math.PI*2); ctx.fill(); 
@@ -429,6 +502,16 @@ function drawObject(ctx, obj, camX, camY) {
    }
    else if (obj.type === 'muro') { ctx.fillStyle = '#8d6e63'; ctx.fillRect(rx, ry, obj.size, obj.size); ctx.strokeStyle = '#5d4037'; ctx.lineWidth = 4; ctx.strokeRect(rx, ry, obj.size, obj.size); } 
    else if (obj.type === 'muro_piedra') { ctx.fillStyle = '#546e7a'; ctx.fillRect(rx, ry, obj.size, obj.size); ctx.strokeStyle = '#37474f'; ctx.lineWidth = 4; ctx.strokeRect(rx, ry, obj.size, obj.size); } 
+   else if (obj.type === 'puerta') {
+        ctx.fillStyle = '#5d4037'; ctx.fillRect(rx, ry, obj.size, obj.size);
+        if(!obj.isOpen) {
+            ctx.fillStyle = '#3e2723'; ctx.fillRect(rx + 5, ry + 5, obj.size-10, obj.size-10);
+            ctx.fillStyle = '#f1c40f'; ctx.beginPath(); ctx.arc(rx + (obj.size-15), ry + obj.size/2, 4, 0, Math.PI*2); ctx.fill(); // Pomo
+        } else {
+            ctx.strokeStyle = '#3e2723'; ctx.lineWidth = 2; ctx.strokeRect(rx, ry, obj.size, obj.size);
+            ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(rx+5, ry+5, obj.size-10, obj.size-10); // Hueco
+        }
+   }
    else if (obj.type === 'piso') { ctx.fillStyle = '#a1887f'; ctx.fillRect(rx, ry, obj.size, obj.size); ctx.strokeStyle = 'rgba(0,0,0,0.1)'; ctx.strokeRect(rx, ry, obj.size, obj.size); } 
    else if (obj.type === 'trampa') {
         ctx.fillStyle = '#795548'; ctx.fillRect(rx, ry, obj.size, obj.size); ctx.strokeStyle = '#3e2723'; ctx.strokeRect(rx, ry, obj.size, obj.size);
