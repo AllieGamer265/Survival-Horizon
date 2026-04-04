@@ -27,9 +27,7 @@ let lastUpdate = Date.now();
 // === COLISIONES GLOBALES ===
 function isColliding(nextX, nextY, w, h, isZombie = false) {
     for(let obj of gameObjects) {
-      if (obj.type === 'piso' || obj.type === 'pig' || obj.type === 'sheep' || obj.type === 'trampa') continue; 
-      // Los jugadores no chocan con zombies (se atraviesan pero reciben dano), pero los zombies si chocan con otros zombies (opcional)
-      if (obj.type === 'zombie' && !isZombie) continue; 
+      if (obj.type === 'piso' || obj.type === 'pig' || obj.type === 'sheep' || obj.type === 'trampa' || obj.type === 'zombie') continue; 
       
       // Puertas abiertas no bloquean paso
       if (obj.type === 'puerta' && obj.isOpen) continue;
@@ -455,7 +453,7 @@ function drawObject(ctx, obj, camX, camY) {
                px = dx;
                py = dy;
                length = dist;
-               speed = 1.2; 
+               speed = 2.5; // Mas rapido para que se note
            }
            
            // Dano al jugador por contacto
