@@ -278,14 +278,26 @@ function cancelBuildMode() {
 }
 
 function placeStructure() {
+    const snapSize = TILE_SIZE; 
+    const placedX = Math.floor(mouseWorldX / snapSize) * snapSize;
+    const placedY = Math.floor(mouseWorldY / snapSize) * snapSize;
+
+    if (buildMode.type === 'remove') {
+        // Encontrar construcciones en esta cuadrícula, empezamos desde atrás por si hay un muro sobre un piso
+        const index = gameObjects.findLastIndex(o => o.x === placedX && o.y === placedY && o.isPlayerBuilt);
+        if (index > -1) {
+            // Te devolvemos un bloque de madera como premio
+            player.inventory.wood += 1;
+            gameObjects.splice(index, 1);
+            updateInventoryUI();
+        }
+        return;
+    }
+
     if (player.inventory.wood < buildMode.wood || player.inventory.stone < buildMode.stone) {
         cancelBuildMode();
         return; 
     }
-    
-    const snapSize = TILE_SIZE; 
-    const placedX = Math.floor(mouseWorldX / snapSize) * snapSize;
-    const placedY = Math.floor(mouseWorldY / snapSize) * snapSize;
 
     gameObjects.push({
         type: buildMode.type, x: placedX, y: placedY,
@@ -557,9 +569,23 @@ function gameLoop(timestamp) {
 
       ctx.save();
       ctx.globalAlpha = 0.5;
-      if (player.inventory.wood >= buildMode.wood && player.inventory.stone >= buildMode.stone) ctx.fillStyle = '#00ffaa'; 
-      else ctx.fillStyle = '#ff4757'; 
-      ctx.fillRect(placedX - camX, placedY - camY, snapSize, snapSize);
+
+      if (buildMode.type === 'remove') {
+          ctx.fillStyle = '#ff4757'; 
+          ctx.fillRect(placedX - camX, placedY - camY, snapSize, snapSize);
+          ctx.strokeStyle = '#fff';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(placedX - camX + 15, placedY - camY + 15);
+          ctx.lineTo(placedX - camX + snapSize - 15, placedY - camY + snapSize - 15);
+          ctx.moveTo(placedX - camX + snapSize - 15, placedY - camY + 15);
+          ctx.lineTo(placedX - camX + 15, placedY - camY + snapSize - 15);
+          ctx.stroke();
+      } else {
+          if (player.inventory.wood >= buildMode.wood && player.inventory.stone >= buildMode.stone) ctx.fillStyle = '#00ffaa'; 
+          else ctx.fillStyle = '#ff4757'; 
+          ctx.fillRect(placedX - camX, placedY - camY, snapSize, snapSize);
+      }
       ctx.restore();
   }
 
