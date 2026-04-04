@@ -30,8 +30,8 @@ let mouseWorldY = 0;
 // === COLISIONES GLOBALES ===
 function isColliding(nextX, nextY, w, h) {
     for(let obj of gameObjects) {
-      // Ignorar pisos (no bloquean paso), cerdos y items tirados
-      if (obj.type === 'piso' || obj.type === 'pig') continue; 
+      // Ignorar pisos, cerdos, trampas y items tirados
+      if (obj.type === 'piso' || obj.type === 'pig' || obj.type === 'trampa') continue; 
 
       let hitW = obj.size;
       let hitH = obj.size;
@@ -492,6 +492,16 @@ function drawObject(ctx, obj, camX, camY) {
            }
        }
 
+       // Muerte por trampa
+       if (!obj.hitTimer || obj.hitTimer <= 0) {
+           for(let trap of gameObjects) {
+               if(trap.type === 'trampa' && Math.hypot((obj.x+obj.size/2) - (trap.x+trap.size/2), (obj.y+obj.size/2) - (trap.y+trap.size/2)) < trap.size/2) {
+                   hitObject(gameObjects.indexOf(obj));
+                   break;
+               }
+           }
+       }
+
        // Estética del cerdo
        const isMovingRight = px > 0;
        ctx.fillStyle = '#ff9ff3'; // Rosa brillante
@@ -514,6 +524,15 @@ function drawObject(ctx, obj, camX, camY) {
    else if (obj.type === 'piso') {
         ctx.fillStyle = '#a1887f'; ctx.fillRect(rx, ry, obj.size, obj.size); ctx.strokeStyle = 'rgba(0,0,0,0.1)'; ctx.strokeRect(rx, ry, obj.size, obj.size);
    } 
+   else if (obj.type === 'trampa') {
+        ctx.fillStyle = '#795548'; ctx.fillRect(rx, ry, obj.size, obj.size); ctx.strokeStyle = '#3e2723'; ctx.strokeRect(rx, ry, obj.size, obj.size);
+        ctx.fillStyle = '#9e9e9e'; 
+        ctx.beginPath(); ctx.moveTo(rx+10, ry+obj.size-5); ctx.lineTo(rx+15, ry+10); ctx.lineTo(rx+20, ry+obj.size-5); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(rx+25, ry+obj.size-5); ctx.lineTo(rx+30, ry+10); ctx.lineTo(rx+35, ry+obj.size-5); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(rx+40, ry+obj.size-5); ctx.lineTo(rx+45, ry+10); ctx.lineTo(rx+50, ry+obj.size-5); ctx.fill();
+        // Manchas de sangre si funciona!
+        ctx.fillStyle = 'rgba(231, 76, 60, 0.4)'; ctx.beginPath(); ctx.arc(rx+30, ry+30, 15, 0, Math.PI*2); ctx.fill();
+   }
    else if (obj.type === 'fogata') {
         ctx.fillStyle = '#5d4037'; ctx.fillRect(rx + 15, ry + 40, 30, 10); ctx.fillRect(rx + 25, ry + 35, 10, 20);
         const flicker = Math.sin(Date.now() / 100) * 5;
@@ -619,42 +638,56 @@ function gameLoop(timestamp) {
   }
 
   if (darkness > 0) {
-      ctx.save();
-      
-      // Dibujar capa oscura sobre todo
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = `rgba(5, 5, 15, ${darkness})`;
-      ctx.fillRect(0, 0, cw, ch);
+      if (!window.lightCanvas) {
+          window.lightCanvas = document.createElement('canvas');
+          window.lightCtx = window.lightCanvas.getContext('2d');
+      }
+      if (window.lightCanvas.width !== cw || window.lightCanvas.height !== ch) {
+          window.lightCanvas.width = cw;
+          window.lightCanvas.height = ch;
+      }
 
-      // Cortar luz en la capa oscura
-      ctx.globalCompositeOperation = 'destination-out';
+      const lCtx = window.lightCtx;
+      lCtx.clearRect(0, 0, cw, ch);
       
-      // Luz tenue del jugador (para no quedarse ciego del todo)
+      // Capa oscura base
+      lCtx.globalCompositeOperation = 'source-over';
+      lCtx.fillStyle = `rgba(5, 5, 20, ${darkness})`;
+      lCtx.fillRect(0, 0, cw, ch);
+
+      // Usar destination-out para PERFORAR la oscuridad
+      lCtx.globalCompositeOperation = 'destination-out';
+      
+      // Luz tenue del jugador
       const px = player.x - camX + player.width/2;
       const py = player.y - camY + player.height/2;
-      const gradPlayer = ctx.createRadialGradient(px, py, 0, px, py, 150);
+      const gradPlayer = lCtx.createRadialGradient(px, py, 0, px, py, 180);
       gradPlayer.addColorStop(0, `rgba(255,255,255, 1)`); 
       gradPlayer.addColorStop(1, `rgba(255,255,255, 0)`);
-      ctx.fillStyle = gradPlayer;
-      ctx.beginPath(); ctx.arc(px, py, 150, 0, Math.PI*2); ctx.fill();
+      lCtx.fillStyle = gradPlayer;
+      lCtx.beginPath(); lCtx.arc(px, py, 180, 0, Math.PI*2); lCtx.fill();
 
       // Luz intensa de las fogatas
       for(let obj of gameObjects) {
           if (obj.type === 'fogata') {
-               // Parpadeo de luz
                const flicker = Math.sin(Date.now()/150) * 15;
-               const radSrc = 250 + flicker;
+               const radSrc = 300 + flicker;
 
                const fx = obj.x - camX + obj.size/2;
                const fy = obj.y - camY + obj.size/2;
 
-               const gradFire = ctx.createRadialGradient(fx, fy, 0, fx, fy, radSrc);
+               const gradFire = lCtx.createRadialGradient(fx, fy, 0, fx, fy, radSrc);
                gradFire.addColorStop(0, `rgba(255,255,255, 1)`);
                gradFire.addColorStop(1, `rgba(255,255,255, 0)`);
-               ctx.fillStyle = gradFire;
-               ctx.beginPath(); ctx.arc(fx, fy, radSrc, 0, Math.PI*2); ctx.fill();
+               lCtx.fillStyle = gradFire;
+               lCtx.beginPath(); lCtx.arc(fx, fy, radSrc, 0, Math.PI*2); lCtx.fill();
           }
       }
+
+      // Dibujar la capa oscura terminada sobre el juego real
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.drawImage(window.lightCanvas, 0, 0);
       ctx.restore();
   }
 
