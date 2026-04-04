@@ -323,6 +323,19 @@ function loadSaveOrInitWorld() {
             player.inventory.cookedMeat = player.inventory.cookedMeat || 0;
 
             gameObjects = data.gameObjects;
+            
+            // FIX: Migración para saves antiguos que no tenían cerditos
+            const hasPigs = gameObjects.some(obj => obj.type === 'pig');
+            if (!hasPigs) {
+                for(let i=0; i<50; i++) {
+                    gameObjects.push({
+                        type: 'pig',
+                        x: Math.random()*(WORLD_SIZE-200)+100, y: Math.random()*(WORLD_SIZE-200)+100,
+                        size: 30, health: 3, walkTimer: 0, destX: 0, destY: 0
+                    });
+                }
+            }
+
             updateInventoryUI(); 
             return;
         } catch(e) { console.error("Save state corrupt, starting new."); }
@@ -335,7 +348,7 @@ function loadSaveOrInitWorld() {
     for(let i=0; i<200; i++) {
       gameObjects.push({ type: 'rock', x: Math.random()*(WORLD_SIZE-200)+100, y: Math.random()*(WORLD_SIZE-200)+100, size: 40+Math.random()*20, health: 6 });
     }
-    for(let i=0; i<30; i++) { // CERDITOS
+    for(let i=0; i<50; i++) { // CERDITOS
         gameObjects.push({
             type: 'pig',
             x: Math.random()*(WORLD_SIZE-200)+100, y: Math.random()*(WORLD_SIZE-200)+100,
@@ -428,16 +441,16 @@ function drawObject(ctx, obj, camX, camY) {
        let px = obj.destX - obj.x;
        let py = obj.destY - obj.y;
        let length = Math.hypot(px, py);
-       // Huyen de ti si estás cerca!
+       // Huyen de ti si estás cerca (reducido para ser más fáciles de cazar)
        let distPlayer = Math.hypot(player.x - obj.x, player.y - obj.y);
-       if(distPlayer < 150) {
+       if(distPlayer < 100) { // Antes era 150
           px = obj.x - player.x; // Dirección opuesta
           py = obj.y - player.y;
           length = Math.hypot(px, py);
-          if(length > 0) { obj.x += (px/length) * 2.5; obj.y += (py/length) * 2.5; } // Más rápidos al huir
+          if(length > 0) { obj.x += (px/length) * 1.5; obj.y += (py/length) * 1.5; } // Antes era 2.5
        } else if (length > 5) {
-           obj.x += (px / length) * 0.5; // Trotan lento normalmente
-           obj.y += (py / length) * 0.5;
+           obj.x += (px / length) * 0.4; // Trotan un poco más lento
+           obj.y += (py / length) * 0.4;
        }
 
        // Estética del cerdo
