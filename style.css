@@ -51,6 +51,8 @@ canvas {
 }
 
 .stat { display: flex; align-items: center; gap: 10px; }
+.time-display { flex-direction: row; justify-content: space-between; width: 100%; font-weight: 900; letter-spacing: 1px; color: #f1c40f; text-shadow: 0 2px 4px rgba(0,0,0,0.8); }
+#day-counter { color: #bdc3c7; font-size: 0.8rem; }
 .icon { font-size: 1.5rem; text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
 .bar-bg {
   flex-grow: 1; height: 14px; background: rgba(0,0,0,0.5);

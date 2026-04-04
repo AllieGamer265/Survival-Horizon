@@ -63,6 +63,8 @@ const player = {
   color: '#3498db',
   health: 100,
   hunger: 100,
+  gameTime: 8, // 8:00 AM inicial
+  gameDay: 1,
   inventory: { wood: 0, stone: 0, meat: 0, cookedMeat: 0 },
   actionTimer: 0,
   messageTimer: 0,
@@ -336,6 +338,8 @@ function loadSaveOrInitWorld() {
             // Fix si viene de save viejo
             player.inventory.meat = player.inventory.meat || 0;
             player.inventory.cookedMeat = player.inventory.cookedMeat || 0;
+            player.gameTime = player.gameTime || 8;
+            player.gameDay = player.gameDay || 1;
 
             gameObjects = data.gameObjects;
             
@@ -537,14 +541,34 @@ function updateInventoryUI() {
     document.getElementById('wood-count').innerText = player.inventory.wood;
     document.getElementById('stone-count').innerText = player.inventory.stone;
     
-    // Si no existen los elementos en el HTML original por temas de caché, no rompemos.
     if(document.getElementById('meat-count')) {
         document.getElementById('meat-count').innerText = player.inventory.meat;
         document.getElementById('cooked-count').innerText = player.inventory.cookedMeat;
     }
 }
 
+function updateClockUI() {
+    let rawHours = Math.floor(player.gameTime);
+    let rawMins = Math.floor((player.gameTime - rawHours) * 60);
+    let ampm = rawHours >= 12 ? 'PM' : 'AM';
+    let h = rawHours % 12;
+    if (h === 0) h = 12;
+    h = h.toString().padStart(2, '0');
+    let m = rawMins.toString().padStart(2, '0');
+    
+    document.getElementById('game-clock').innerText = `${h}:${m} ${ampm}`;
+    document.getElementById('day-counter').innerText = `Día ${player.gameDay}`;
+}
+
 setInterval(() => {
+    // Progresión de tiempo (un día dura como 4-5 minutos reales)
+    player.gameTime += 0.15; 
+    if (player.gameTime >= 24) {
+        player.gameTime -= 24;
+        player.gameDay++;
+    }
+    updateClockUI();
+
     player.hunger = Math.max(0, player.hunger - 0.2);
     if(player.hunger === 0) player.health = Math.max(0, player.health - 2); 
     
@@ -582,6 +606,56 @@ function gameLoop(timestamp) {
   for(let res of renderables) {
       if(res.type === 'player') player.draw(ctx, camX, camY);
       else drawObject(ctx, res, camX, camY);
+  }
+
+  // LÓGICA DE ILUMINACIÓN Y CICLO DÍA/NOCHE
+  let darkness = 0;
+  if(player.gameTime > 18) {
+      darkness = Math.min(0.9, (player.gameTime - 18) * 0.3); // a las 21:00 llega al max de 0.9
+  } else if(player.gameTime < 6) {
+      darkness = Math.min(0.9, (6 - player.gameTime) * 0.3);
+  } else if (player.gameTime < 7) {
+      darkness = Math.max(0, 0.9 - ((player.gameTime - 6) * 0.9)); // Amanece progresivamente
+  }
+
+  if (darkness > 0) {
+      ctx.save();
+      
+      // Dibujar capa oscura sobre todo
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = `rgba(5, 5, 15, ${darkness})`;
+      ctx.fillRect(0, 0, cw, ch);
+
+      // Cortar luz en la capa oscura
+      ctx.globalCompositeOperation = 'destination-out';
+      
+      // Luz tenue del jugador (para no quedarse ciego del todo)
+      const px = player.x - camX + player.width/2;
+      const py = player.y - camY + player.height/2;
+      const gradPlayer = ctx.createRadialGradient(px, py, 0, px, py, 150);
+      gradPlayer.addColorStop(0, `rgba(255,255,255, 1)`); 
+      gradPlayer.addColorStop(1, `rgba(255,255,255, 0)`);
+      ctx.fillStyle = gradPlayer;
+      ctx.beginPath(); ctx.arc(px, py, 150, 0, Math.PI*2); ctx.fill();
+
+      // Luz intensa de las fogatas
+      for(let obj of gameObjects) {
+          if (obj.type === 'fogata') {
+               // Parpadeo de luz
+               const flicker = Math.sin(Date.now()/150) * 15;
+               const radSrc = 250 + flicker;
+
+               const fx = obj.x - camX + obj.size/2;
+               const fy = obj.y - camY + obj.size/2;
+
+               const gradFire = ctx.createRadialGradient(fx, fy, 0, fx, fy, radSrc);
+               gradFire.addColorStop(0, `rgba(255,255,255, 1)`);
+               gradFire.addColorStop(1, `rgba(255,255,255, 0)`);
+               ctx.fillStyle = gradFire;
+               ctx.beginPath(); ctx.arc(fx, fy, radSrc, 0, Math.PI*2); ctx.fill();
+          }
+      }
+      ctx.restore();
   }
 
   // GHOST DE CONSTRUCCIÓN

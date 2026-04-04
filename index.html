@@ -14,8 +14,15 @@
     
     <!-- UI Overlay que va encima del canvas -->
     <div id="ui-layer">
-      <!-- Barra de vida y hambre -->
+      <!-- Info principal -->
       <div id="player-stats">
+        <!-- Reloj Global -->
+        <div class="stat time-display">
+          <span class="icon">🕒</span> 
+          <span id="game-clock">08:00 AM</span>
+          <span id="day-counter">Día 1</span>
+        </div>
+        <hr style="border:0; border-top: 1px solid rgba(255,255,255,0.1); margin: 5px 0;">
         <div class="stat tooltip" data-tooltip="Salud">
           <span class="icon">❤️</span> 
           <div class="bar-bg"><div id="health-bar" class="bar-fill health" style="width: 100%"></div></div>
