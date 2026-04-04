@@ -27,6 +27,32 @@ let buildMode = null;
 let mouseWorldX = 0;
 let mouseWorldY = 0;
 
+// === COLISIONES GLOBALES ===
+function isColliding(nextX, nextY, w, h) {
+    for(let obj of gameObjects) {
+      // Ignorar pisos (no bloquean paso), cerdos y items tirados
+      if (obj.type === 'piso' || obj.type === 'pig') continue; 
+
+      let hitW = obj.size;
+      let hitH = obj.size;
+      let hitX = obj.x;
+      let hitY = obj.y;
+      
+      if (obj.type === 'tree') {
+          hitW = obj.size * 0.3; hitH = obj.size * 0.3;
+          hitX = obj.x + (obj.size - hitW)/2;
+          hitY = obj.y + obj.size - hitH;
+      }
+      
+      // Caja de colisión
+      if (nextX < hitX + hitW && nextX + w > hitX &&
+          nextY < hitY + hitH && nextY + h > hitY) {
+         return true;
+      }
+    }
+    return false;
+}
+
 // === JUGADOR ===
 const player = {
   x: WORLD_SIZE / 2,
@@ -59,38 +85,15 @@ const player = {
     const newX = this.x + dx * this.speed;
     const newY = this.y + dy * this.speed;
 
-    if (!this.checkCollision(newX, this.y)) {
+    if (!isColliding(newX, this.y, this.width, this.height)) {
         this.x = Math.max(0, Math.min(newX, WORLD_SIZE - this.width));
     }
-    if (!this.checkCollision(this.x, newY)) {
+    if (!isColliding(this.x, newY, this.width, this.height)) {
         this.y = Math.max(0, Math.min(newY, WORLD_SIZE - this.height));
     }
     
     if(this.actionTimer > 0) this.actionTimer--;
     if(this.messageTimer > 0) this.messageTimer--;
-  },
-
-  checkCollision(nextX, nextY) {
-    for(let obj of gameObjects) {
-      if (obj.type === 'piso' || obj.type === 'pig') continue; // Pisos y Cerditos NO colisionan sólidos con el jugador para simplificar movimiento.
-
-      let hitW = obj.size;
-      let hitH = obj.size;
-      let hitX = obj.x;
-      let hitY = obj.y;
-      
-      if (obj.type === 'tree') {
-          hitW = obj.size * 0.3; hitH = obj.size * 0.3;
-          hitX = obj.x + (obj.size - hitW)/2;
-          hitY = obj.y + obj.size - hitH;
-      }
-      
-      if (nextX < hitX + hitW && nextX + this.width > hitX &&
-          nextY < hitY + hitH && nextY + this.height > hitY) {
-         return true;
-      }
-    }
-    return false;
   },
 
   draw(ctx, camX, camY) {
@@ -455,14 +458,34 @@ function drawObject(ctx, obj, camX, camY) {
        let length = Math.hypot(px, py);
        // Huyen de ti si estás cerca (reducido para ser más fáciles de cazar)
        let distPlayer = Math.hypot(player.x - obj.x, player.y - obj.y);
-       if(distPlayer < 100) { // Antes era 150
-          px = obj.x - player.x; // Dirección opuesta
+       let speed = 0;
+       
+       if(distPlayer < 100) { // En pánico
+          px = obj.x - player.x; 
           py = obj.y - player.y;
           length = Math.hypot(px, py);
-          if(length > 0) { obj.x += (px/length) * 1.5; obj.y += (py/length) * 1.5; } // Antes era 2.5
-       } else if (length > 5) {
-           obj.x += (px / length) * 0.4; // Trotan un poco más lento
-           obj.y += (py / length) * 0.4;
+          speed = 1.6;
+       } else if (length > 5) { // Caminando normal
+          speed = 0.4;
+       }
+
+       if (speed > 0 && length > 0) {
+           const nextX = obj.x + (px/length) * speed;
+           const nextY = obj.y + (py/length) * speed;
+           // Colisión de los cerdos para no traspasar muros (ni rocas ni fogatas)
+           if (!isColliding(nextX, obj.y, obj.size, obj.size*0.8)) {
+               obj.x = nextX;
+           } else {
+               obj.walkTimer = 0; // Si chocan con un muro, recalculan otra ruta al azar
+               obj.destX = obj.x + (Math.random() - 0.5) * 200;
+           }
+
+           if (!isColliding(obj.x, nextY, obj.size, obj.size*0.8)) {
+               obj.y = nextY;
+           } else {
+               obj.walkTimer = 0;
+               obj.destY = obj.y + (Math.random() - 0.5) * 200;
+           }
        }
 
        // Estética del cerdo
