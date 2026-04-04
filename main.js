@@ -22,6 +22,7 @@ const TILE_SIZE = 60;
 
 let mouseWorldX = 0;
 let mouseWorldY = 0;
+let lastUpdate = Date.now();
 
 // === COLISIONES GLOBALES ===
 function isColliding(nextX, nextY, w, h, isZombie = false) {
@@ -399,8 +400,26 @@ setInterval(() => {
     player.hunger = Math.max(0, player.hunger - 0.2);
     if(player.hunger === 0) player.health = Math.max(0, player.health - 2); 
     
-    document.getElementById('hunger-bar').style.width = player.hunger + '%'; document.getElementById('health-bar').style.width = player.health + '%';
-    if(player.health <= 0) { localStorage.removeItem('survivalProgrammerSave'); alert("¡Has perecido! Recarga la página para intentar de nuevo."); }
+    document.getElementById('hunger-bar').style.width = player.hunger + '%';
+    document.getElementById('health-bar').style.width = player.health + '%';
+    
+    if(player.health <= 0) {
+        // En lugar de borrar todo, vamos a "desmayarnos" y despertar en el centro al dia siguiente
+        player.health = 100;
+        player.hunger = 80;
+        player.x = WORLD_SIZE / 2;
+        player.y = WORLD_SIZE / 2;
+        player.gameDay++;
+        player.gameTime = 8; // Despertamos tarde
+        
+        player.messageText = "¡Lograste sobrevivir de milagro!";
+        player.messageTimer = 100;
+        
+        saveGame();
+        updateClockUI();
+        document.getElementById('health-bar').style.width = '100%';
+        alert("¡Has caído en combate! Pero lograste arrastrarte de vuelta a casa... (No perdiste tus cosas 🛡️)");
+    }
 }, 2000);
 
 // === RENDER ===
@@ -427,18 +446,26 @@ function drawObject(ctx, obj, camX, camY) {
        let speed = 0;
        
        if (obj.type === 'zombie') {
-           // Seguir al jugador
-           px = (player.x + player.width/2) - (obj.x + obj.size/2);
-           py = (player.y + player.height/2) - (obj.y + obj.size/2);
-           length = Math.hypot(px, py);
-           speed = 1.2; // Lento pero constante
+           // Seguir al jugador con fuerza
+           const dx = (player.x + player.width/2) - (obj.x + obj.size/2);
+           const dy = (player.y + player.height/2) - (obj.y + obj.size/2);
+           const dist = Math.hypot(dx, dy);
+           
+           if (dist > 10) { // Solo si no esta encima
+               px = dx;
+               py = dy;
+               length = dist;
+               speed = 1.2; 
+           }
            
            // Dano al jugador por contacto
-           if (distPlayer < 25 && (!player.hitCooldown || player.hitCooldown <= 0)) {
+           if (dist < 30 && (!player.hitCooldown || player.hitCooldown <= 0)) {
                player.health -= 15;
-               player.hitCooldown = 20; // Medio segundo de invulnerabilidad
+               player.hitCooldown = 25; // Medio segundo de invulnerabilidad
                player.messageText = "¡Me atacaron! 🧟";
                player.messageTimer = 30;
+               // Update UI rapido para que se vea el bajon
+               document.getElementById('health-bar').style.width = player.health + '%';
            }
            if (player.hitCooldown > 0) player.hitCooldown--;
        }
