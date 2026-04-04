@@ -97,7 +97,7 @@ canvas {
 #build-menu h3 { margin: 0 0 5px 0; font-size: 1.5rem; text-shadow: 0 2px 4px black; letter-spacing: 1px; }
 #build-menu .subtitle { font-size: 0.85rem; color: #bdc3c7; margin-bottom: 20px; }
 
-.build-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+#build-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; }
 
 .build-item {
   background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
