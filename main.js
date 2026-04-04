@@ -153,7 +153,7 @@ const player = {
 // === SISTEMA DE INPUT ===
 const keys = {};
 window.addEventListener('keydown', e => {
-    if(e.target.tagName === 'INPUT') return;
+    if(e.target.tagName === 'INPUT' || e.repeat) return;
     keys[e.code] = true; keys[e.key.toLowerCase()] = true; 
 
     if(e.code === 'Space' && !isMenuOpen && !buildMode && !currentChest) player.interact();
