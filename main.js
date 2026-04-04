@@ -1,6 +1,6 @@
 /**
  * SURVIVAL HORIZON - TOP DOWN ENGINE
- * FEATURE: CERDITOS Y FOGATAS PARA COCINAR
+ * FEATURE: OVEJAS, LANA Y CAMAS
  */
 
 const canvas = document.getElementById('game-canvas');
@@ -20,18 +20,13 @@ resize();
 const WORLD_SIZE = 3000;
 const TILE_SIZE = 60; // Grid
 
-// === UI CONSTRUCCIÓN ===
-const buildMenu = document.getElementById('build-menu');
-let isMenuOpen = false;
-let buildMode = null; 
 let mouseWorldX = 0;
 let mouseWorldY = 0;
 
 // === COLISIONES GLOBALES ===
 function isColliding(nextX, nextY, w, h) {
     for(let obj of gameObjects) {
-      // Ignorar pisos, cerdos, trampas y items tirados
-      if (obj.type === 'piso' || obj.type === 'pig' || obj.type === 'trampa') continue; 
+      if (obj.type === 'piso' || obj.type === 'pig' || obj.type === 'sheep' || obj.type === 'trampa') continue; 
 
       let hitW = obj.size;
       let hitH = obj.size;
@@ -44,7 +39,6 @@ function isColliding(nextX, nextY, w, h) {
           hitY = obj.y + obj.size - hitH;
       }
       
-      // Caja de colisión
       if (nextX < hitX + hitW && nextX + w > hitX &&
           nextY < hitY + hitH && nextY + h > hitY) {
          return true;
@@ -63,15 +57,17 @@ const player = {
   color: '#3498db',
   health: 100,
   hunger: 100,
-  gameTime: 8, // 8:00 AM inicial
+  gameTime: 8, 
   gameDay: 1,
-  inventory: { wood: 0, stone: 0, meat: 0, cookedMeat: 0 },
+  inventory: { wood: 0, stone: 0, meat: 0, cookedMeat: 0, wool: 0 },
   actionTimer: 0,
   messageTimer: 0,
   messageText: "",
+  isSleeping: false,
+  sleepTimer: 0,
   
   update() {
-    if (isMenuOpen) return;
+    if (isMenuOpen || this.isSleeping) return;
 
     let dx = 0, dy = 0;
     if (keys['w'] || keys['ArrowUp']) dy -= 1;
@@ -99,6 +95,8 @@ const player = {
   },
 
   draw(ctx, camX, camY) {
+    if(this.isSleeping) return; // Si duerme no se dibuja parado
+
     const rx = this.x - camX;
     const ry = this.y - camY;
 
@@ -119,7 +117,7 @@ const player = {
     ctx.fillRect(rx + 8, ry + 8, 6, 6);
     ctx.fillRect(rx + 22, ry + 8, 6, 6);
 
-    // Herramienta Animación
+    // Herramienta
     if(this.actionTimer > 0) {
         ctx.save();
         ctx.translate(rx + this.width, ry + this.height/2);
@@ -131,28 +129,25 @@ const player = {
         ctx.restore();
     }
 
-    // Texto flotante de feedback (ej: "¡Delicioso!")
     if(this.messageTimer > 0) {
-        ctx.fillStyle = '#f1c40f'; // Amarillo
+        ctx.fillStyle = '#f1c40f'; 
         ctx.font = 'bold 16px Inter';
         ctx.textAlign = 'center';
-        ctx.fillText(this.messageText, rx + this.width/2, ry - 10 - (30 - this.messageTimer)); // Sube lentamente
+        ctx.fillText(this.messageText, rx + this.width/2, ry - 10 - (30 - this.messageTimer)); 
     }
   },
 
   interact() {
-     if(this.actionTimer > 0) return;
+     if(this.actionTimer > 0 || this.isSleeping) return;
      this.actionTimer = 15;
      
      const reach = 80;
      let nearest = null;
      let minDist = Infinity;
-     
      const center = {x: this.x + this.width/2, y: this.y + this.height/2};
      
-     // Buscar objeto
      for(let [i, obj] of gameObjects.entries()) {
-         if(obj.type === 'piso') continue;
+         if(obj.type === 'piso' || obj.type === 'trampa') continue;
 
          const objCenter = {x: obj.x + obj.size/2, y: obj.y + obj.size/2};
          const dist = Math.hypot(center.x - objCenter.x, center.y - objCenter.y);
@@ -165,13 +160,11 @@ const player = {
      
      if(nearest) {
          const target = nearest.obj;
-         // Si es Fogata, intentar COCINAR
          if (target.type === 'fogata') {
              if (this.inventory.meat > 0) {
                  this.inventory.meat--;
                  this.inventory.cookedMeat++;
-                 target.hitTimer = 15; // Que parpadee la fogata
-                 
+                 target.hitTimer = 15; 
                  this.messageText = "¡Carne Cocinada!";
                  this.messageTimer = 40;
                  updateInventoryUI();
@@ -179,10 +172,22 @@ const player = {
                  this.messageText = "Necesitas Carne Cruda";
                  this.messageTimer = 40;
              }
-             return; // No romper la fogata si interactuamos con ella
+             return; 
+         }
+         
+         if (target.type === 'cama') {
+             if (this.gameTime > 18 || this.gameTime < 5) {
+                 this.isSleeping = true;
+                 this.sleepTimer = 60; // Dura aprox 1 segundo durmiendo en pantalla negra
+                 this.messageText = "Zzz...";
+                 this.messageTimer = 100;
+             } else {
+                 this.messageText = "Solo puedes dormir de noche";
+                 this.messageTimer = 60;
+             }
+             return;
          }
 
-         // Pegarle a lo demás (Árboles, rocas, cerditos, muros)
          hitObject(nearest.idx);
      }
   },
@@ -193,7 +198,7 @@ const player = {
           this.hunger = Math.min(100, this.hunger + 60);
           this.health = Math.min(100, this.health + 40);
           
-          this.messageText = "¡Qué rico! 🍗 +Energía";
+          this.messageText = "¡Qué rico! 🍗";
           this.messageTimer = 40;
           updateInventoryUI();
           document.getElementById('hunger-bar').style.width = this.hunger + '%';
@@ -216,11 +221,7 @@ window.addEventListener('keydown', e => {
     }
 
     if(e.key.toLowerCase() === 'b') toggleBuildMenu();
-    
-    // COMER
-    if(e.key.toLowerCase() === 'e') {
-        player.comerkCarnita();
-    }
+    if(e.key.toLowerCase() === 'e') player.comerkCarnita();
 
     if(e.code === 'Escape') {
         if (buildMode) cancelBuildMode(); 
@@ -247,19 +248,23 @@ canvas.addEventListener('mousedown', e => {
     else player.interact();
 });
 
-// HUD Listeners
 document.getElementById('btn-open-build').addEventListener('click', () => toggleBuildMenu());
 document.getElementById('cooked-meat-slot').addEventListener('click', () => player.comerkCarnita());
 
 
 // === CONSTRUCCIÓN ===
+const buildMenu = document.getElementById('build-menu');
+let isMenuOpen = false;
+let buildMode = null; 
+
 document.querySelectorAll('.build-item').forEach(item => {
     item.addEventListener('click', () => {
         const type = item.getAttribute('data-type');
         buildMode = { 
             type, 
             wood: parseInt(item.getAttribute('data-wood') || 0), 
-            stone: parseInt(item.getAttribute('data-stone') || 0) 
+            stone: parseInt(item.getAttribute('data-stone') || 0),
+            wool: parseInt(item.getAttribute('data-wool') || 0)
         };
         toggleBuildMenu(); 
         document.querySelectorAll('.build-item').forEach(i => i.classList.remove('selected'));
@@ -288,10 +293,8 @@ function placeStructure() {
     const placedY = Math.floor(mouseWorldY / snapSize) * snapSize;
 
     if (buildMode.type === 'remove') {
-        // Encontrar construcciones en esta cuadrícula, empezamos desde atrás por si hay un muro sobre un piso
         const index = gameObjects.findLastIndex(o => o.x === placedX && o.y === placedY && o.isPlayerBuilt);
         if (index > -1) {
-            // Te devolvemos un bloque de madera como premio
             player.inventory.wood += 1;
             gameObjects.splice(index, 1);
             updateInventoryUI();
@@ -299,11 +302,11 @@ function placeStructure() {
         return;
     }
 
-    if (player.inventory.wood < buildMode.wood || player.inventory.stone < buildMode.stone) {
+    if (player.inventory.wood < buildMode.wood || player.inventory.stone < buildMode.stone || player.inventory.wool < buildMode.wool) {
         cancelBuildMode();
         return; 
     }
-
+    
     gameObjects.push({
         type: buildMode.type, x: placedX, y: placedY,
         size: snapSize, health: 10, isPlayerBuilt: true
@@ -311,10 +314,11 @@ function placeStructure() {
     
     player.inventory.wood -= buildMode.wood;
     player.inventory.stone -= buildMode.stone;
+    player.inventory.wool -= buildMode.wool;
     updateInventoryUI();
 }
 
-// === SISTEMA DE GUARDADO Y GENERACIÓN ===
+// === SISTEMA DE GUARDADO ===
 let gameObjects = [];
 
 function saveGame() {
@@ -336,24 +340,19 @@ function loadSaveOrInitWorld() {
         try {
             const data = JSON.parse(saveState);
             Object.assign(player, data.player); 
-            // Fix si viene de save viejo
             player.inventory.meat = player.inventory.meat || 0;
             player.inventory.cookedMeat = player.inventory.cookedMeat || 0;
+            player.inventory.wool = player.inventory.wool || 0;
             player.gameTime = data.player.gameTime ?? 8;
             player.gameDay = data.player.gameDay ?? 1;
-
             gameObjects = data.gameObjects;
             
-            // FIX: Migración para saves antiguos que no tenían cerditos
-            const hasPigs = gameObjects.some(obj => obj.type === 'pig');
-            if (!hasPigs) {
-                for(let i=0; i<50; i++) {
-                    gameObjects.push({
-                        type: 'pig',
-                        x: Math.random()*(WORLD_SIZE-200)+100, y: Math.random()*(WORLD_SIZE-200)+100,
-                        size: 30, health: 3, walkTimer: 0, destX: 0, destY: 0
-                    });
-                }
+            // Retro-compatibilidad animales
+            if (!gameObjects.some(obj => obj.type === 'pig')) {
+                for(let i=0; i<50; i++) gameObjects.push({ type: 'pig', x: Math.random()*(WORLD_SIZE-200)+100, y: Math.random()*(WORLD_SIZE-200)+100, size: 30, health: 3, walkTimer: 0, destX: 0, destY: 0 });
+            }
+            if (!gameObjects.some(obj => obj.type === 'sheep')) {
+                for(let i=0; i<30; i++) gameObjects.push({ type: 'sheep', x: Math.random()*(WORLD_SIZE-200)+100, y: Math.random()*(WORLD_SIZE-200)+100, size: 35, health: 4, walkTimer: 0, destX: 0, destY: 0 });
             }
 
             updateInventoryUI(); 
@@ -361,24 +360,15 @@ function loadSaveOrInitWorld() {
         } catch(e) { console.error("Save state corrupt, starting new."); }
     }
     
-    // Generación inicial
-    for(let i=0; i<400; i++) {
-      gameObjects.push({ type: 'tree', x: Math.random()*(WORLD_SIZE-200)+100, y: Math.random()*(WORLD_SIZE-200)+100, size: 70+Math.random()*30, health: 4 });
-    }
-    for(let i=0; i<200; i++) {
-      gameObjects.push({ type: 'rock', x: Math.random()*(WORLD_SIZE-200)+100, y: Math.random()*(WORLD_SIZE-200)+100, size: 40+Math.random()*20, health: 6 });
-    }
-    for(let i=0; i<50; i++) { // CERDITOS
-        gameObjects.push({
-            type: 'pig',
-            x: Math.random()*(WORLD_SIZE-200)+100, y: Math.random()*(WORLD_SIZE-200)+100,
-            size: 30, health: 3, walkTimer: 0, destX: 0, destY: 0
-        });
-    }
+    // Generación Mundo Nuevo
+    for(let i=0; i<400; i++) gameObjects.push({ type: 'tree', x: Math.random()*(WORLD_SIZE-200)+100, y: Math.random()*(WORLD_SIZE-200)+100, size: 70+Math.random()*30, health: 4 });
+    for(let i=0; i<200; i++) gameObjects.push({ type: 'rock', x: Math.random()*(WORLD_SIZE-200)+100, y: Math.random()*(WORLD_SIZE-200)+100, size: 40+Math.random()*20, health: 6 });
+    for(let i=0; i<50; i++) gameObjects.push({ type: 'pig', x: Math.random()*(WORLD_SIZE-200)+100, y: Math.random()*(WORLD_SIZE-200)+100, size: 30, health: 3, walkTimer: 0, destX: 0, destY: 0 });
+    for(let i=0; i<30; i++) gameObjects.push({ type: 'sheep', x: Math.random()*(WORLD_SIZE-200)+100, y: Math.random()*(WORLD_SIZE-200)+100, size: 35, health: 4, walkTimer: 0, destX: 0, destY: 0 });
 }
+
 loadSaveOrInitWorld();
 setInterval(saveGame, 5000);
-
 
 function hitObject(idx) {
     const obj = gameObjects[idx];
@@ -397,14 +387,14 @@ function hitObject(idx) {
             player.inventory.meat++;
             player.messageText = "🥩 ¡Lograste cazar!";
             player.messageTimer = 40;
-            
-            // Re-Aparecer un cerdo mágico en otra parte para que no se acaben!
-            setTimeout(() => {
-                gameObjects.push({
-                    type: 'pig', x: Math.random()*(WORLD_SIZE-200)+100, y: Math.random()*(WORLD_SIZE-200)+100,
-                    size: 30, health: 3, walkTimer: 0, destX: 0, destY: 0
-                });
-            }, 30000); // 30 segundos despues respawnea
+            setTimeout(() => { gameObjects.push({ type: 'pig', x: Math.random()*(WORLD_SIZE-200)+100, y: Math.random()*(WORLD_SIZE-200)+100, size: 30, health: 3, walkTimer: 0, destX: 0, destY: 0 }); }, 30000);
+        }
+        if(obj.type === 'sheep') {
+            player.inventory.wool++;
+            player.inventory.meat++; 
+            player.messageText = "🧶 Lana obtenida";
+            player.messageTimer = 40;
+            setTimeout(() => { gameObjects.push({ type: 'sheep', x: Math.random()*(WORLD_SIZE-200)+100, y: Math.random()*(WORLD_SIZE-200)+100, size: 35, health: 4, walkTimer: 0, destX: 0, destY: 0 }); }, 45000);
         }
 
         gameObjects.splice(idx, 1);
@@ -412,156 +402,12 @@ function hitObject(idx) {
     }
 }
 
-
-// === DIBUJO E IA ===
-function drawObject(ctx, obj, camX, camY) {
-   if(obj.x + obj.size < camX || obj.x > camX + cw || 
-      obj.y + obj.size < camY || obj.y > camY + ch) return;
-      
-   const rx = obj.x - camX;
-   const ry = obj.y - camY;
-   
-   ctx.save();
-   
-   if (obj.type !== 'piso') {
-       ctx.fillStyle = 'rgba(0,0,0,0.2)';
-       ctx.beginPath();
-       ctx.ellipse(rx + obj.size/2, ry + obj.size - 5, obj.size/2, obj.size/4, 0, 0, Math.PI*2);
-       ctx.fill();
-   }
-
-   if(obj.hitTimer && obj.hitTimer > 0) {
-       ctx.translate(rx + obj.size/2, ry + obj.size/2);
-       ctx.rotate(Math.sin(obj.hitTimer) * 0.1); 
-       ctx.translate(-(rx + obj.size/2), -(ry + obj.size/2));
-       obj.hitTimer--;
-   }
-
-   if(obj.type === 'tree') {
-       ctx.fillStyle = '#6d4c41'; ctx.fillRect(rx + obj.size*0.4, ry + obj.size*0.6, obj.size*0.2, obj.size*0.4);
-       ctx.fillStyle = '#2e7d32'; ctx.beginPath(); ctx.arc(rx + obj.size/2, ry + obj.size*0.4, obj.size/2, 0, Math.PI*2); ctx.fill();
-       ctx.fillStyle = '#388e3c'; ctx.beginPath(); ctx.arc(rx + obj.size/2 - 5, ry + obj.size*0.3, obj.size/2.5, 0, Math.PI*2); ctx.fill();
-   } 
-   else if (obj.type === 'rock') {
-       ctx.fillStyle = '#7f8c8d'; ctx.beginPath(); ctx.moveTo(rx, ry + obj.size); ctx.lineTo(rx + obj.size*0.3, ry + obj.size*0.2); ctx.lineTo(rx + obj.size*0.7, ry + obj.size*0.1); ctx.lineTo(rx + obj.size, ry + obj.size*0.8); ctx.closePath(); ctx.fill();
-       ctx.fillStyle = '#95a5a6'; ctx.beginPath(); ctx.moveTo(rx + obj.size*0.2, ry + obj.size*0.8); ctx.lineTo(rx + obj.size*0.4, ry + obj.size*0.3); ctx.lineTo(rx + obj.size*0.6, ry + obj.size*0.4); ctx.closePath(); ctx.fill();
-   } 
-   else if (obj.type === 'pig') {
-       // Cerdito IA Movement UPDATE (Se actualiza aquí mismo por facilidad visual del game loop)
-       obj.walkTimer--;
-       if (obj.walkTimer <= 0) {
-           obj.destX = obj.x + (Math.random() - 0.5) * 400; // Va más lejos
-           obj.destY = obj.y + (Math.random() - 0.5) * 400;
-           // Limitar bordes
-           obj.destX = Math.max(0, Math.min(obj.destX, WORLD_SIZE-obj.size));
-           obj.destY = Math.max(0, Math.min(obj.destY, WORLD_SIZE-obj.size));
-           obj.walkTimer = 60 + Math.random() * 120; // Espera / Camina rato largo
-       }
-
-       let px = obj.destX - obj.x;
-       let py = obj.destY - obj.y;
-       let length = Math.hypot(px, py);
-       // Huyen de ti si estás cerca (reducido para ser más fáciles de cazar)
-       let distPlayer = Math.hypot(player.x - obj.x, player.y - obj.y);
-       let speed = 0;
-       
-       if(distPlayer < 100) { // En pánico
-          px = obj.x - player.x; 
-          py = obj.y - player.y;
-          length = Math.hypot(px, py);
-          speed = 1.6;
-       } else if (length > 5) { // Caminando normal
-          speed = 0.4;
-       }
-
-       if (speed > 0 && length > 0) {
-           const nextX = obj.x + (px/length) * speed;
-           const nextY = obj.y + (py/length) * speed;
-           // Colisión de los cerdos para no traspasar muros (ni rocas ni fogatas)
-           if (!isColliding(nextX, obj.y, obj.size, obj.size*0.8)) {
-               obj.x = nextX;
-           } else {
-               obj.walkTimer = 0; // Si chocan con un muro, recalculan otra ruta al azar
-               obj.destX = obj.x + (Math.random() - 0.5) * 200;
-           }
-
-           if (!isColliding(obj.x, nextY, obj.size, obj.size*0.8)) {
-               obj.y = nextY;
-           } else {
-               obj.walkTimer = 0;
-               obj.destY = obj.y + (Math.random() - 0.5) * 200;
-           }
-       }
-
-       // Muerte por trampa
-       if (!obj.hitTimer || obj.hitTimer <= 0) {
-           for(let trap of gameObjects) {
-               if(trap.type === 'trampa' && Math.hypot((obj.x+obj.size/2) - (trap.x+trap.size/2), (obj.y+obj.size/2) - (trap.y+trap.size/2)) < trap.size/2) {
-                   hitObject(gameObjects.indexOf(obj));
-                   break;
-               }
-           }
-       }
-
-       // Estética del cerdo
-       const isMovingRight = px > 0;
-       ctx.fillStyle = '#ff9ff3'; // Rosa brillante
-       ctx.beginPath(); ctx.roundRect(rx, ry, obj.size, obj.size*0.8, 8); ctx.fill(); // Cuerpo
-       ctx.fillStyle = '#f368e0'; // Nariz mas oscura
-       if(isMovingRight) {
-           ctx.fillRect(rx + obj.size - 8, ry + obj.size*0.3, 10, 12); // Nariz a la derecha
-           ctx.fillStyle = '#222'; ctx.fillRect(rx + obj.size - 10, ry + 5, 4, 4); // Ojo
-       } else {
-           ctx.fillRect(rx - 2, ry + obj.size*0.3, 10, 12); // Izquierda
-           ctx.fillStyle = '#222'; ctx.fillRect(rx + 6, ry + 5, 4, 4);
-       }
-   }
-   else if (obj.type === 'muro') {
-        ctx.fillStyle = '#8d6e63'; ctx.fillRect(rx, ry, obj.size, obj.size); ctx.strokeStyle = '#5d4037'; ctx.lineWidth = 4; ctx.strokeRect(rx, ry, obj.size, obj.size);
-   } 
-   else if (obj.type === 'muro_piedra') {
-        ctx.fillStyle = '#546e7a'; ctx.fillRect(rx, ry, obj.size, obj.size); ctx.strokeStyle = '#37474f'; ctx.lineWidth = 4; ctx.strokeRect(rx, ry, obj.size, obj.size);
-   } 
-   else if (obj.type === 'piso') {
-        ctx.fillStyle = '#a1887f'; ctx.fillRect(rx, ry, obj.size, obj.size); ctx.strokeStyle = 'rgba(0,0,0,0.1)'; ctx.strokeRect(rx, ry, obj.size, obj.size);
-   } 
-   else if (obj.type === 'trampa') {
-        ctx.fillStyle = '#795548'; ctx.fillRect(rx, ry, obj.size, obj.size); ctx.strokeStyle = '#3e2723'; ctx.strokeRect(rx, ry, obj.size, obj.size);
-        ctx.fillStyle = '#9e9e9e'; 
-        ctx.beginPath(); ctx.moveTo(rx+10, ry+obj.size-5); ctx.lineTo(rx+15, ry+10); ctx.lineTo(rx+20, ry+obj.size-5); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(rx+25, ry+obj.size-5); ctx.lineTo(rx+30, ry+10); ctx.lineTo(rx+35, ry+obj.size-5); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(rx+40, ry+obj.size-5); ctx.lineTo(rx+45, ry+10); ctx.lineTo(rx+50, ry+obj.size-5); ctx.fill();
-        // Manchas de sangre si funciona!
-        ctx.fillStyle = 'rgba(231, 76, 60, 0.4)'; ctx.beginPath(); ctx.arc(rx+30, ry+30, 15, 0, Math.PI*2); ctx.fill();
-   }
-   else if (obj.type === 'fogata') {
-        ctx.fillStyle = '#5d4037'; ctx.fillRect(rx + 15, ry + 40, 30, 10); ctx.fillRect(rx + 25, ry + 35, 10, 20);
-        const flicker = Math.sin(Date.now() / 100) * 5;
-        ctx.fillStyle = '#ff9800'; ctx.beginPath(); ctx.moveTo(rx + 30, ry + 15 + flicker); ctx.lineTo(rx + 15, ry + 40); ctx.lineTo(rx + 45, ry + 40); ctx.fill();
-        ctx.fillStyle = '#ffeb3b'; ctx.beginPath(); ctx.moveTo(rx + 30, ry + 25 + flicker); ctx.lineTo(rx + 20, ry + 40); ctx.lineTo(rx + 40, ry + 40); ctx.fill();
-        ctx.fillStyle = 'rgba(255, 152, 0, 0.15)'; ctx.beginPath(); ctx.arc(rx + 30, ry + 30, 80 + flicker, 0, Math.PI*2); ctx.fill();
-   }
-
-   ctx.restore();
-}
-
-function drawBackground(camX, camY) {
-    ctx.fillStyle = '#689f38'; ctx.fillRect(0, 0, cw, ch);
-    ctx.strokeStyle = 'rgba(0,0,0,0.05)'; ctx.lineWidth = 2;
-    const startX = -(camX % TILE_SIZE); const startY = -(camY % TILE_SIZE);
-    ctx.beginPath();
-    for(let x=startX; x<cw; x+=TILE_SIZE) { ctx.moveTo(Math.floor(x), 0); ctx.lineTo(Math.floor(x), ch); }
-    for(let y=startY; y<ch; y+=TILE_SIZE) { ctx.moveTo(0, Math.floor(y)); ctx.lineTo(cw, Math.floor(y)); }
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 10; ctx.strokeRect(-camX, -camY, WORLD_SIZE, WORLD_SIZE);
-}
-
-// === INTERFAZ ===
+// === INTERFAZ AUTOMÁTICA ===
 function updateInventoryUI() {
     document.getElementById('wood-count').innerText = player.inventory.wood;
     document.getElementById('stone-count').innerText = player.inventory.stone;
-    
     if(document.getElementById('meat-count')) {
+        document.getElementById('wool-count').innerText = player.inventory.wool || 0;
         document.getElementById('meat-count').innerText = player.inventory.meat;
         document.getElementById('cooked-count').innerText = player.inventory.cookedMeat;
     }
@@ -581,7 +427,8 @@ function updateClockUI() {
 }
 
 setInterval(() => {
-    // Progresión de tiempo (un día dura como 4-5 minutos reales)
+    if(player.isSleeping) return; // Pausa barras y reloj mientras duerme
+
     player.gameTime += 0.15; 
     if (player.gameTime >= 24) {
         player.gameTime -= 24;
@@ -597,17 +444,143 @@ setInterval(() => {
     
     if(player.health <= 0) {
         localStorage.removeItem('survivalProgrammerSave');
-        alert("¡Has perecido! Recarga la página para intentar de nuevo en un mundo nuevo.");
+        alert("¡Has perecido! Recarga la página para intentar de nuevo.");
     }
 }, 2000);
 
+// === RENDER ===
+function drawObject(ctx, obj, camX, camY) {
+   if(obj.x + obj.size < camX || obj.x > camX + cw || 
+      obj.y + obj.size < camY || obj.y > camY + ch) return;
+      
+   const rx = obj.x - camX;
+   const ry = obj.y - camY;
+   
+   ctx.save();
+   
+   if (obj.type !== 'piso') {
+       ctx.fillStyle = 'rgba(0,0,0,0.2)';
+       ctx.beginPath(); ctx.ellipse(rx + obj.size/2, ry + obj.size - 5, obj.size/2, obj.size/4, 0, 0, Math.PI*2); ctx.fill();
+   }
 
-// === GAMELOOP MAIN ===
-let lastTime = 0;
+   if(obj.hitTimer && obj.hitTimer > 0) {
+       ctx.translate(rx + obj.size/2, ry + obj.size/2);
+       ctx.rotate(Math.sin(obj.hitTimer) * 0.1); 
+       ctx.translate(-(rx + obj.size/2), -(ry + obj.size/2));
+       obj.hitTimer--;
+   }
+
+   if(obj.type === 'tree') {
+       ctx.fillStyle = '#6d4c41'; ctx.fillRect(rx + obj.size*0.4, ry + obj.size*0.6, obj.size*0.2, obj.size*0.4);
+       ctx.fillStyle = '#2e7d32'; ctx.beginPath(); ctx.arc(rx + obj.size/2, ry + obj.size*0.4, obj.size/2, 0, Math.PI*2); ctx.fill();
+       ctx.fillStyle = '#388e3c'; ctx.beginPath(); ctx.arc(rx + obj.size/2 - 5, ry + obj.size*0.3, obj.size/2.5, 0, Math.PI*2); ctx.fill();
+   } 
+   else if (obj.type === 'rock') {
+       ctx.fillStyle = '#7f8c8d'; ctx.beginPath(); ctx.moveTo(rx, ry + obj.size); ctx.lineTo(rx + obj.size*0.3, ry + obj.size*0.2); ctx.lineTo(rx + obj.size*0.7, ry + obj.size*0.1); ctx.lineTo(rx + obj.size, ry + obj.size*0.8); ctx.closePath(); ctx.fill();
+       ctx.fillStyle = '#95a5a6'; ctx.beginPath(); ctx.moveTo(rx + obj.size*0.2, ry + obj.size*0.8); ctx.lineTo(rx + obj.size*0.4, ry + obj.size*0.3); ctx.lineTo(rx + obj.size*0.6, ry + obj.size*0.4); ctx.closePath(); ctx.fill();
+   } 
+   else if (obj.type === 'pig' || obj.type === 'sheep') {
+       let px = obj.destX - obj.x; let py = obj.destY - obj.y; let length = Math.hypot(px, py);
+       let distPlayer = Math.hypot(player.x - obj.x, player.y - obj.y);
+       let speed = 0;
+       
+       if(distPlayer < 100 && obj.type === 'pig') {
+          px = obj.x - player.x; py = obj.y - player.y; length = Math.hypot(px, py); speed = 1.4;
+       } else if(distPlayer < 80 && obj.type === 'sheep') {
+          px = obj.x - player.x; py = obj.y - player.y; length = Math.hypot(px, py); speed = 0.9; // Las ovejas huyen mas lento
+       } else if (length > 5) {
+          speed = 0.3; // Trotar normal
+       }
+
+       if (speed > 0 && length > 0) {
+           const nextX = obj.x + (px/length) * speed; const nextY = obj.y + (py/length) * speed;
+           if (!isColliding(nextX, obj.y, obj.size, obj.size*0.8)) obj.x = nextX;
+           else { obj.walkTimer = 0; obj.destX = obj.x + (Math.random() - 0.5) * 200; }
+           
+           if (!isColliding(obj.x, nextY, obj.size, obj.size*0.8)) obj.y = nextY;
+           else { obj.walkTimer = 0; obj.destY = obj.y + (Math.random() - 0.5) * 200; }
+       }
+
+       obj.walkTimer--;
+       if (obj.walkTimer <= 0) {
+           obj.destX = Math.max(0, Math.min(obj.x + (Math.random() - 0.5) * 400, WORLD_SIZE-obj.size));
+           obj.destY = Math.max(0, Math.min(obj.y + (Math.random() - 0.5) * 400, WORLD_SIZE-obj.size));
+           obj.walkTimer = 90 + Math.random() * 150;
+       }
+
+       if (!obj.hitTimer || obj.hitTimer <= 0) {
+           for(let trap of gameObjects) {
+               if(trap.type === 'trampa' && Math.hypot((obj.x+obj.size/2) - (trap.x+trap.size/2), (obj.y+obj.size/2) - (trap.y+trap.size/2)) < trap.size/2) {
+                   hitObject(gameObjects.indexOf(obj)); break;
+               }
+           }
+       }
+
+       const isMovingRight = px > 0;
+       
+       if (obj.type === 'pig') {
+           ctx.fillStyle = '#ff9ff3'; ctx.beginPath(); ctx.roundRect(rx, ry, obj.size, obj.size*0.8, 8); ctx.fill(); 
+           ctx.fillStyle = '#f368e0'; 
+           if(isMovingRight) {
+               ctx.fillRect(rx + obj.size - 8, ry + obj.size*0.3, 10, 12); ctx.fillStyle = '#222'; ctx.fillRect(rx + obj.size - 10, ry + 5, 4, 4);
+           } else {
+               ctx.fillRect(rx - 2, ry + obj.size*0.3, 10, 12); ctx.fillStyle = '#222'; ctx.fillRect(rx + 6, ry + 5, 4, 4);
+           }
+       } else {
+           // Dibujar Oveja
+           ctx.fillStyle = '#ecf0f1'; ctx.beginPath(); ctx.roundRect(rx, ry, obj.size, obj.size*0.8, 12); ctx.fill(); // Pelo blanco fluffly
+           ctx.fillStyle = '#bdc3c7'; ctx.beginPath(); ctx.arc(rx+obj.size/2, ry+obj.size*0.4, obj.size*0.4, 0, Math.PI*2); ctx.fill(); // Sombras lana
+           ctx.fillStyle = '#2c3e50'; // Cara gris oscura
+           if(isMovingRight) {
+               ctx.fillRect(rx + obj.size - 5, ry + obj.size*0.2, 12, 12); ctx.fillStyle = 'white'; ctx.fillRect(rx + obj.size - 2, ry + 5, 4, 4);
+           } else {
+               ctx.fillRect(rx - 7, ry + obj.size*0.2, 12, 12); ctx.fillStyle = 'white'; ctx.fillRect(rx - 2, ry + 5, 4, 4);
+           }
+       }
+   }
+   else if (obj.type === 'muro') {
+        ctx.fillStyle = '#8d6e63'; ctx.fillRect(rx, ry, obj.size, obj.size); ctx.strokeStyle = '#5d4037'; ctx.lineWidth = 4; ctx.strokeRect(rx, ry, obj.size, obj.size);
+   } 
+   else if (obj.type === 'muro_piedra') {
+        ctx.fillStyle = '#546e7a'; ctx.fillRect(rx, ry, obj.size, obj.size); ctx.strokeStyle = '#37474f'; ctx.lineWidth = 4; ctx.strokeRect(rx, ry, obj.size, obj.size);
+   } 
+   else if (obj.type === 'piso') {
+        ctx.fillStyle = '#a1887f'; ctx.fillRect(rx, ry, obj.size, obj.size); ctx.strokeStyle = 'rgba(0,0,0,0.1)'; ctx.strokeRect(rx, ry, obj.size, obj.size);
+   } 
+   else if (obj.type === 'trampa') {
+        ctx.fillStyle = '#795548'; ctx.fillRect(rx, ry, obj.size, obj.size); ctx.strokeStyle = '#3e2723'; ctx.strokeRect(rx, ry, obj.size, obj.size);
+        ctx.fillStyle = '#9e9e9e'; 
+        ctx.beginPath(); ctx.moveTo(rx+10, ry+obj.size-5); ctx.lineTo(rx+15, ry+10); ctx.lineTo(rx+20, ry+obj.size-5); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(rx+25, ry+obj.size-5); ctx.lineTo(rx+30, ry+10); ctx.lineTo(rx+35, ry+obj.size-5); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(rx+40, ry+obj.size-5); ctx.lineTo(rx+45, ry+10); ctx.lineTo(rx+50, ry+obj.size-5); ctx.fill();
+   }
+   else if (obj.type === 'fogata') {
+        ctx.fillStyle = '#5d4037'; ctx.fillRect(rx + 15, ry + 40, 30, 10); ctx.fillRect(rx + 25, ry + 35, 10, 20);
+        const flicker = Math.sin(Date.now() / 100) * 5;
+        ctx.fillStyle = '#ff9800'; ctx.beginPath(); ctx.moveTo(rx + 30, ry + 15 + flicker); ctx.lineTo(rx + 15, ry + 40); ctx.lineTo(rx + 45, ry + 40); ctx.fill();
+        ctx.fillStyle = '#ffeb3b'; ctx.beginPath(); ctx.moveTo(rx + 30, ry + 25 + flicker); ctx.lineTo(rx + 20, ry + 40); ctx.lineTo(rx + 40, ry + 40); ctx.fill();
+   }
+   else if (obj.type === 'cama') {
+        ctx.fillStyle = '#8d6e63'; ctx.fillRect(rx+5, ry+10, obj.size-10, obj.size-20); // Base madera
+        ctx.fillStyle = '#e74c3c'; ctx.fillRect(rx+10, ry+15, obj.size-20, obj.size-30); // Cobija roja
+        ctx.fillStyle = '#ecf0f1'; ctx.fillRect(rx+10, ry+15, 15, obj.size-30); // Almohada blanca
+   }
+
+   ctx.restore();
+}
+
+function drawBackground(camX, camY) {
+    ctx.fillStyle = '#689f38'; ctx.fillRect(0, 0, cw, ch);
+    ctx.strokeStyle = 'rgba(0,0,0,0.05)'; ctx.lineWidth = 2;
+    const startX = -(camX % TILE_SIZE); const startY = -(camY % TILE_SIZE);
+    ctx.beginPath();
+    for(let x=startX; x<cw; x+=TILE_SIZE) { ctx.moveTo(Math.floor(x), 0); ctx.lineTo(Math.floor(x), ch); }
+    for(let y=startY; y<ch; y+=TILE_SIZE) { ctx.moveTo(0, Math.floor(y)); ctx.lineTo(cw, Math.floor(y)); }
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 10; ctx.strokeRect(-camX, -camY, WORLD_SIZE, WORLD_SIZE);
+}
+
 function gameLoop(timestamp) {
-  const dt = timestamp - lastTime;
-  lastTime = timestamp;
-  
   player.update();
   
   let camX = player.x - cw / 2 + player.width / 2;
@@ -628,67 +601,71 @@ function gameLoop(timestamp) {
       else drawObject(ctx, res, camX, camY);
   }
 
-  // LÓGICA DE ILUMINACIÓN Y CICLO DÍA/NOCHE
+  // DÍA Y NOCHE
   let darkness = 0;
-  if(player.gameTime > 18) {
-      darkness = Math.min(0.9, (player.gameTime - 18) * 0.3); // a las 21:00 llega al max de 0.9
-  } else if(player.gameTime < 6) {
-      darkness = Math.min(0.9, (6 - player.gameTime) * 0.3);
-  } else if (player.gameTime < 7) {
-      darkness = Math.max(0, 0.9 - ((player.gameTime - 6) * 0.9)); // Amanece progresivamente
-  }
+  if(player.gameTime > 18) darkness = Math.min(0.9, (player.gameTime - 18) * 0.3); 
+  else if(player.gameTime < 6) darkness = Math.min(0.9, (6 - player.gameTime) * 0.3); 
+  else if(player.gameTime < 7) darkness = Math.max(0, 0.9 - ((player.gameTime - 6) * 0.9)); 
 
-  if (darkness > 0) {
+  if (darkness > 0 || player.isSleeping) {
       if (!window.lightCanvas) {
-          window.lightCanvas = document.createElement('canvas');
-          window.lightCtx = window.lightCanvas.getContext('2d');
+          window.lightCanvas = document.createElement('canvas'); window.lightCtx = window.lightCanvas.getContext('2d');
       }
       if (window.lightCanvas.width !== cw || window.lightCanvas.height !== ch) {
-          window.lightCanvas.width = cw;
-          window.lightCanvas.height = ch;
+          window.lightCanvas.width = cw; window.lightCanvas.height = ch;
       }
-
       const lCtx = window.lightCtx;
       lCtx.clearRect(0, 0, cw, ch);
       
-      // Capa oscura base
       lCtx.globalCompositeOperation = 'source-over';
-      lCtx.fillStyle = `rgba(5, 5, 20, ${darkness})`;
+      
+      if(player.isSleeping) {
+          // Fade a negro profundo instantáneo y saltar toda la noche
+          lCtx.fillStyle = `rgba(0, 0, 0, 1)`; 
+          player.sleepTimer--;
+          if(player.sleepTimer <= 0) {
+              player.isSleeping = false;
+              player.gameTime = 6; // 6:00 AM Amanece
+              player.gameDay++;
+              player.health = 100;
+              player.hunger = 100;
+              updateClockUI();
+              saveGame();
+          }
+      } else {
+          lCtx.fillStyle = `rgba(5, 5, 20, ${darkness})`;
+      }
+      
       lCtx.fillRect(0, 0, cw, ch);
 
-      // Usar destination-out para PERFORAR la oscuridad
-      lCtx.globalCompositeOperation = 'destination-out';
-      
-      // Luz tenue del jugador
-      const px = player.x - camX + player.width/2;
-      const py = player.y - camY + player.height/2;
-      const gradPlayer = lCtx.createRadialGradient(px, py, 0, px, py, 180);
-      gradPlayer.addColorStop(0, `rgba(255,255,255, 1)`); 
-      gradPlayer.addColorStop(1, `rgba(255,255,255, 0)`);
-      lCtx.fillStyle = gradPlayer;
-      lCtx.beginPath(); lCtx.arc(px, py, 180, 0, Math.PI*2); lCtx.fill();
+      if(!player.isSleeping) {
+          lCtx.globalCompositeOperation = 'destination-out';
+          const px = player.x - camX + player.width/2; const py = player.y - camY + player.height/2;
+          const gradPlayer = lCtx.createRadialGradient(px, py, 0, px, py, 180);
+          gradPlayer.addColorStop(0, `rgba(255,255,255, 1)`); gradPlayer.addColorStop(1, `rgba(255,255,255, 0)`);
+          lCtx.fillStyle = gradPlayer; lCtx.beginPath(); lCtx.arc(px, py, 180, 0, Math.PI*2); lCtx.fill();
 
-      // Luz intensa de las fogatas
-      for(let obj of gameObjects) {
-          if (obj.type === 'fogata') {
-               const flicker = Math.sin(Date.now()/150) * 15;
-               const radSrc = 300 + flicker;
-
-               const fx = obj.x - camX + obj.size/2;
-               const fy = obj.y - camY + obj.size/2;
-
-               const gradFire = lCtx.createRadialGradient(fx, fy, 0, fx, fy, radSrc);
-               gradFire.addColorStop(0, `rgba(255,255,255, 1)`);
-               gradFire.addColorStop(1, `rgba(255,255,255, 0)`);
-               lCtx.fillStyle = gradFire;
-               lCtx.beginPath(); lCtx.arc(fx, fy, radSrc, 0, Math.PI*2); lCtx.fill();
+          for(let obj of gameObjects) {
+              if (obj.type === 'fogata') {
+                  const flicker = Math.sin(Date.now()/150) * 15;
+                  const fx = obj.x - camX + obj.size/2; const fy = obj.y - camY + obj.size/2;
+                  const gradFire = lCtx.createRadialGradient(fx, fy, 0, fx, fy, 300+flicker);
+                  gradFire.addColorStop(0, `rgba(255,255,255, 1)`); gradFire.addColorStop(1, `rgba(255,255,255, 0)`);
+                  lCtx.fillStyle = gradFire; lCtx.beginPath(); lCtx.arc(fx, fy, 300+flicker, 0, Math.PI*2); lCtx.fill();
+              }
           }
       }
 
-      // Dibujar la capa oscura terminada sobre el juego real
       ctx.save();
       ctx.globalCompositeOperation = 'source-over';
       ctx.drawImage(window.lightCanvas, 0, 0);
+      
+      if(player.isSleeping) {
+          ctx.fillStyle = 'white';
+          ctx.font = 'bold 40px Inter';
+          ctx.textAlign = 'center';
+          ctx.fillText("Durmiendo... 💤", cw/2, ch/2);
+      }
       ctx.restore();
   }
 
@@ -702,18 +679,13 @@ function gameLoop(timestamp) {
       ctx.globalAlpha = 0.5;
 
       if (buildMode.type === 'remove') {
-          ctx.fillStyle = '#ff4757'; 
-          ctx.fillRect(placedX - camX, placedY - camY, snapSize, snapSize);
-          ctx.strokeStyle = '#fff';
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.moveTo(placedX - camX + 15, placedY - camY + 15);
-          ctx.lineTo(placedX - camX + snapSize - 15, placedY - camY + snapSize - 15);
-          ctx.moveTo(placedX - camX + snapSize - 15, placedY - camY + 15);
-          ctx.lineTo(placedX - camX + 15, placedY - camY + snapSize - 15);
+          ctx.fillStyle = '#ff4757'; ctx.fillRect(placedX - camX, placedY - camY, snapSize, snapSize);
+          ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.beginPath();
+          ctx.moveTo(placedX - camX + 15, placedY - camY + 15); ctx.lineTo(placedX - camX + snapSize - 15, placedY - camY + snapSize - 15);
+          ctx.moveTo(placedX - camX + snapSize - 15, placedY - camY + 15); ctx.lineTo(placedX - camX + 15, placedY - camY + snapSize - 15);
           ctx.stroke();
       } else {
-          if (player.inventory.wood >= buildMode.wood && player.inventory.stone >= buildMode.stone) ctx.fillStyle = '#00ffaa'; 
+          if (player.inventory.wood >= buildMode.wood && player.inventory.stone >= buildMode.stone && (player.inventory.wool||0) >= (buildMode.wool||0)) ctx.fillStyle = '#00ffaa'; 
           else ctx.fillStyle = '#ff4757'; 
           ctx.fillRect(placedX - camX, placedY - camY, snapSize, snapSize);
       }
