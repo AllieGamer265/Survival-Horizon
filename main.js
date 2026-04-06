@@ -272,8 +272,8 @@ function placeStructure() {
     // Si es una herramienta, va al hotbar
     if (buildMode.type.includes('pick') || buildMode.type.includes('sword') || buildMode.type.includes('axe')) {
         let toolData = null;
-        if (buildMode.type === 'wood_pick') toolData = { type: 'wood_pick', icon: '🪵🔨', durability: 30, maxDurability: 30 };
-        if (buildMode.type === 'stone_pick') toolData = { type: 'stone_pick', icon: '🪨🔨', durability: 60, maxDurability: 60 };
+        if (buildMode.type === 'wood_pick') toolData = { type: 'wood_pick', icon: '⛏️', durability: 30, maxDurability: 30 };
+        if (buildMode.type === 'stone_pick') toolData = { type: 'stone_pick', icon: '⚒️', durability: 60, maxDurability: 60 };
 
         if (toolData) {
             // Buscar primer slot vacio (excepto el 0)

@@ -129,50 +129,53 @@ canvas {
 }
 
 .hotbar-slot {
-  width: 60px;
-  height: 60px;
+  width: 64px;
+  height: 64px;
   background: rgba(255, 255, 255, 0.05);
-  border: 2px solid transparent;
-  border-radius: 8px;
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
   position: relative;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .hotbar-slot:hover {
   background: rgba(255, 255, 255, 0.1);
+  transform: translateY(-2px);
 }
 
 .hotbar-slot.active {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(0, 255, 170, 0.15);
   border-color: #00ffaa;
-  box-shadow: 0 0 15px rgba(0, 255, 170, 0.3);
+  box-shadow: 0 0 20px rgba(0, 255, 170, 0.4), inset 0 0 10px rgba(0, 255, 170, 0.2);
 }
 
 .slot-icon {
-  font-size: 1.8rem;
+  font-size: 2.2rem; /* Más grande y centrado */
+  filter: drop-shadow(0 4px 4px rgba(0,0,0,0.5));
 }
 
 .durability-bar {
   position: absolute;
-  bottom: 4px;
-  left: 6px;
-  right: 6px;
-  height: 4px;
-  background: rgba(0, 0, 0, 0.5);
-  border-radius: 2px;
+  bottom: 6px;
+  left: 10px;
+  right: 10px;
+  height: 5px;
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: 3px;
   overflow: hidden;
-  display: none; /* Solo se muestra si hay herramienta */
+  border: 1px solid rgba(255,255,255,0.1);
+  display: none;
 }
 
 .durability-fill {
   height: 100%;
   background: #2ecc71;
   width: 100%;
+  box-shadow: 0 0 5px rgba(0,0,0,0.5);
 }
 
 .hotbar-slot[data-has-tool="true"] .durability-bar {
