@@ -66,9 +66,32 @@
          🔨 Construir (B)
       </button>
 
-      <!-- Instrucciones en pantalla -->
       <div id="controls-hint">
-        🎮 <strong>WASD</strong> Moverse  |  ⚔️ <strong>ESPACIO</strong> Atacar/Interacción  |  🔨 <strong>B</strong> Construir  |  🍖 <strong>E</strong> Comer | 🥕 <strong>C</strong> Sacar Zanahoria
+        🎮 <strong>WASD</strong> Moverse  |  ⚔️ <strong>ESPACIO</strong> Atacar  |  🔨 <strong>B</strong> Construir  |  ⌨️ <strong>1-5</strong> Herramientas
+      </div>
+
+      <!-- Hotbar Estilo Minecraft -->
+      <div id="hotbar">
+        <div class="hotbar-slot active" data-slot="0">
+          <div class="slot-icon">🖐️</div>
+          <div class="durability-bar"><div class="durability-fill" style="width: 0%"></div></div>
+        </div>
+        <div class="hotbar-slot" data-slot="1">
+          <div class="slot-icon"></div>
+          <div class="durability-bar"><div class="durability-fill"></div></div>
+        </div>
+        <div class="hotbar-slot" data-slot="2">
+          <div class="slot-icon"></div>
+          <div class="durability-bar"><div class="durability-fill"></div></div>
+        </div>
+        <div class="hotbar-slot" data-slot="3">
+          <div class="slot-icon"></div>
+          <div class="durability-bar"><div class="durability-fill"></div></div>
+        </div>
+        <div class="hotbar-slot" data-slot="4">
+          <div class="slot-icon"></div>
+          <div class="durability-bar"><div class="durability-fill"></div></div>
+        </div>
       </div>
 
       <!-- Menú de Crafteo Secreto -->
@@ -109,6 +132,16 @@
             <span class="emoji">🚪</span>
             <span class="name">Puerta</span>
             <span class="cost">5 🪵</span>
+          </div>
+          <div class="build-item" data-type="wood_pick" data-wood="10" data-stone="0">
+            <span class="emoji">🪵🔨</span>
+            <span class="name">Pico Madera</span>
+            <span class="cost">10 🪵</span>
+          </div>
+          <div class="build-item" data-type="stone_pick" data-wood="5" data-stone="15">
+            <span class="emoji">🪨🔨</span>
+            <span class="name">Pico Piedra</span>
+            <span class="cost">5 🪵 | 15 🪨</span>
           </div>
           <div class="build-item" data-type="remove" data-wood="0" data-stone="0">
             <span class="emoji">💥</span>

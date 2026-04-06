@@ -111,3 +111,71 @@ canvas {
 .build-item .emoji { font-size: 2.5rem; margin-bottom: 5px; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.4));}
 .build-item .name { font-weight: bold; margin-bottom: 5px; text-align: center; }
 .build-item .cost { font-size: 0.85rem; color: #f39c12; font-weight: bold; }
+
+/* HOTBAR */
+#hotbar {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  background: rgba(0, 0, 0, 0.4);
+  padding: 6px;
+  border-radius: 12px;
+  backdrop-filter: blur(8px);
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  pointer-events: auto;
+}
+
+.hotbar-slot {
+  width: 60px;
+  height: 60px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 2px solid transparent;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.hotbar-slot:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.hotbar-slot.active {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: #00ffaa;
+  box-shadow: 0 0 15px rgba(0, 255, 170, 0.3);
+}
+
+.slot-icon {
+  font-size: 1.8rem;
+}
+
+.durability-bar {
+  position: absolute;
+  bottom: 4px;
+  left: 6px;
+  right: 6px;
+  height: 4px;
+  background: rgba(0, 0, 0, 0.5);
+  border-radius: 2px;
+  overflow: hidden;
+  display: none; /* Solo se muestra si hay herramienta */
+}
+
+.durability-fill {
+  height: 100%;
+  background: #2ecc71;
+  width: 100%;
+}
+
+.hotbar-slot[data-has-tool="true"] .durability-bar {
+  display: block;
+}
+

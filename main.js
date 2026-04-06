@@ -44,6 +44,11 @@ const player = {
   x: WORLD_SIZE / 2, y: WORLD_SIZE / 2, width: 36, height: 36, speed: 5, color: '#3498db',
   health: 100, hunger: 100, gameTime: 8, gameDay: 1,
   inventory: { wood: 0, stone: 0, meat: 0, cookedMeat: 0, wool: 0, carrot: 0 },
+  hotbar: [
+    { type: 'hand', icon: '🖐️', durability: Infinity, maxDurability: Infinity },
+    null, null, null, null
+  ],
+  selectedSlot: 0,
   actionTimer: 0, messageTimer: 0, messageText: "",
   isSleeping: false, sleepTimer: 0, holdingCarrot: false,
   
@@ -55,6 +60,13 @@ const player = {
     if (keys['s'] || keys['ArrowDown']) dy += 1;
     if (keys['a'] || keys['ArrowLeft']) dx -= 1;
     if (keys['d'] || keys['ArrowRight']) dx += 1;
+
+    // Herramientas Hotbar
+    if(keys['Digit1']) this.selectSlot(0);
+    if(keys['Digit2']) this.selectSlot(1);
+    if(keys['Digit3']) this.selectSlot(2);
+    if(keys['Digit4']) this.selectSlot(3);
+    if(keys['Digit5']) this.selectSlot(4);
     
     if (dx !== 0 && dy !== 0) { const length = Math.sqrt(dx*dx + dy*dy); dx /= length; dy /= length; }
     
@@ -80,11 +92,20 @@ const player = {
     ctx.fillStyle = 'white'; ctx.fillRect(rx + 8, ry + 8, 6, 6); ctx.fillRect(rx + 22, ry + 8, 6, 6);
 
     // Herramienta animada
-    if(this.actionTimer > 0 && !this.holdingCarrot) {
+    if(this.actionTimer > 0) {
         ctx.save();
         ctx.translate(rx + this.width, ry + this.height/2);
         const swing = Math.sin((this.actionTimer / 15) * Math.PI) * 1.5; ctx.rotate(swing);
-        ctx.fillStyle = '#7f8c8d'; ctx.fillRect(0, -15, 6, 30); ctx.fillStyle = '#ecf0f1'; ctx.fillRect(-5, -15, 16, 8); 
+        
+        const tool = this.hotbar[this.selectedSlot];
+        if (tool && tool.type !== 'hand') {
+            ctx.font = '24px Inter';
+            ctx.textAlign = 'center';
+            ctx.fillText(tool.icon, 10, 5);
+        } else {
+            // Animacion de "mano" (golpe simple)
+            ctx.fillStyle = '#7f8c8d'; ctx.fillRect(0, -15, 6, 30); ctx.fillStyle = '#ecf0f1'; ctx.fillRect(-5, -15, 16, 8); 
+        }
         ctx.restore();
     } else if (this.holdingCarrot) {
         // Dibujar sosteniendo zanahoria
@@ -98,9 +119,30 @@ const player = {
     }
   },
 
+  selectSlot(idx) {
+    if (this.selectedSlot === idx) return;
+    this.selectedSlot = idx;
+    
+    // Update UI
+    const slots = document.querySelectorAll('.hotbar-slot');
+    slots.forEach((s, i) => {
+        if(i === idx) s.classList.add('active');
+        else s.classList.remove('active');
+    });
+
+    const item = this.hotbar[idx];
+    if (item) {
+        this.messageText = `Equipado: ${item.icon}`;
+        this.messageTimer = 30;
+    }
+  },
+
   interact() {
      if(this.actionTimer > 0 || this.isSleeping) return;
      this.actionTimer = 15;
+     
+     const currentTool = this.hotbar[this.selectedSlot];
+
      const center = {x: this.x + this.width/2, y: this.y + this.height/2};
      
      let nearest = null; let minDist = Infinity;
@@ -193,6 +235,14 @@ document.getElementById('btn-open-build').addEventListener('click', () => toggle
 document.getElementById('cooked-meat-slot').addEventListener('click', () => player.comerkCarnita());
 document.getElementById('carrot-slot').addEventListener('click', () => player.toggleEquipCarrot());
 
+// Click en Hotbar
+document.querySelectorAll('.hotbar-slot').forEach(slot => {
+    slot.addEventListener('click', () => {
+        const idx = parseInt(slot.getAttribute('data-slot'));
+        player.selectSlot(idx);
+    });
+});
+
 
 // === CONSTRUCCIÓN ===
 const buildMenu = document.getElementById('build-menu');
@@ -217,8 +267,30 @@ function placeStructure() {
         }
         return;
     }
-    if (player.inventory.wood < buildMode.wood || player.inventory.stone < buildMode.stone || player.inventory.wool < buildMode.wool) { cancelBuildMode(); return; }
+    if (player.inventory.wood < (buildMode.wood||0) || player.inventory.stone < (buildMode.stone||0) || (player.inventory.wool||0) < (buildMode.wool||0)) { cancelBuildMode(); return; }
     
+    // Si es una herramienta, va al hotbar
+    if (buildMode.type.includes('pick') || buildMode.type.includes('sword') || buildMode.type.includes('axe')) {
+        let toolData = null;
+        if (buildMode.type === 'wood_pick') toolData = { type: 'wood_pick', icon: '🪵🔨', durability: 30, maxDurability: 30 };
+        if (buildMode.type === 'stone_pick') toolData = { type: 'stone_pick', icon: '🪨🔨', durability: 60, maxDurability: 60 };
+
+        if (toolData) {
+            // Buscar primer slot vacio (excepto el 0)
+            let slot = -1;
+            for(let i=1; i<5; i++) { if(!player.hotbar[i]) { slot = i; break; } }
+            if (slot === -1) {
+                player.messageText = "Hotbar LLENO"; player.messageTimer = 40; cancelBuildMode(); return;
+            }
+            player.hotbar[slot] = toolData;
+            player.inventory.wood -= buildMode.wood; player.inventory.stone -= buildMode.stone;
+            updateInventoryUI(); updateHotbarUI();
+            player.messageText = "¡Crafteado!"; player.messageTimer = 40;
+            cancelBuildMode();
+            return;
+        }
+    }
+
     const newObj = { type: buildMode.type, x: placedX, y: placedY, size: snapSize, health: 10, isPlayerBuilt: true };
     if (buildMode.type === 'puerta') newObj.isOpen = false;
     
@@ -296,13 +368,10 @@ function loadSaveOrInitWorld() {
             player.inventory.meat = player.inventory.meat || 0; player.inventory.cookedMeat = player.inventory.cookedMeat || 0;
             player.inventory.wool = player.inventory.wool || 0; player.inventory.carrot = player.inventory.carrot || 0;
             player.gameTime = data.player.gameTime ?? 8; player.gameDay = data.player.gameDay ?? 1;
+            player.hotbar = data.player.hotbar || [ { type: 'hand', icon: '🖐️', durability: Infinity, maxDurability: Infinity }, null, null, null, null ];
             gameObjects = data.gameObjects;
             
-            if (!gameObjects.some(obj => obj.type === 'pig')) { for(let i=0; i<50; i++) gameObjects.push({ type: 'pig', x: Math.random()*(WORLD_SIZE-200)+100, y: Math.random()*(WORLD_SIZE-200)+100, size: 30, health: 3, walkTimer: 0, destX: 0, destY: 0 }); }
-            if (!gameObjects.some(obj => obj.type === 'sheep')) { for(let i=0; i<30; i++) gameObjects.push({ type: 'sheep', x: Math.random()*(WORLD_SIZE-200)+100, y: Math.random()*(WORLD_SIZE-200)+100, size: 35, health: 4, walkTimer: 0, destX: 0, destY: 0 }); }
-            if (!gameObjects.some(obj => obj.type === 'cofre')) { gameObjects.push({ type: 'cofre', x: player.x + 80, y: player.y, size: 40, health: 15, inventory: { wood: 20, stone: 10, meat: 0, cookedMeat: 5, wool: 0, carrot: 10 } }); }
-            
-            updateInventoryUI(); return;
+            updateInventoryUI(); updateHotbarUI(); return;
         } catch(e) { console.error("Save corrupt."); }
     }
     
@@ -313,13 +382,37 @@ function loadSaveOrInitWorld() {
     for(let i=0; i<30; i++) gameObjects.push({ type: 'sheep', x: Math.random()*(WORLD_SIZE-200)+100, y: Math.random()*(WORLD_SIZE-200)+100, size: 35, health: 4, walkTimer: 0, destX: 0, destY: 0 });
     // Cofre Inicial al ladito de ti
     gameObjects.push({ type: 'cofre', x: player.x + 80, y: player.y, size: 40, health: 15, inventory: { wood: 50, stone: 20, meat: 0, cookedMeat: 5, wool: 0, carrot: 10 } });
+    updateHotbarUI();
 }
 loadSaveOrInitWorld();
 setInterval(saveGame, 5000);
 
 function hitObject(idx) {
     const obj = gameObjects[idx];
-    obj.health--; obj.hitTimer = 10; player.hunger -= 0.5;
+    const tool = player.hotbar[player.selectedSlot];
+    
+    let damage = 1;
+
+    // Bonos por herramienta
+    if (tool && tool.type === 'wood_pick' && obj.type === 'rock') damage = 2;
+    if (tool && tool.type === 'stone_pick' && obj.type === 'rock') damage = 4;
+    if (tool && (tool.type === 'iron_sword' || tool.type === 'iron_axe') && obj.type === 'tree') damage = 5;
+    if (tool && tool.type === 'iron_sword' && obj.type === 'zombie') damage = 10;
+
+    obj.health -= damage;
+    obj.hitTimer = 10;
+    player.hunger -= 0.5;
+
+    // Desgaste de herramienta
+    if (tool && tool.durability !== Infinity) {
+        tool.durability--;
+        if (tool.durability <= 0) {
+            player.hotbar[player.selectedSlot] = null;
+            player.messageText = "¡Herramienta ROTA! 🛑";
+            player.messageTimer = 50;
+        }
+        updateHotbarUI();
+    }
     
     if(obj.health <= 0) {
         if(obj.type === 'tree') player.inventory.wood += Math.floor(Math.random() * 3) + 2;
@@ -345,6 +438,34 @@ function hitObject(idx) {
         gameObjects.splice(idx, 1); updateInventoryUI();
     }
 }
+
+function updateHotbarUI() {
+    const slots = document.querySelectorAll('.hotbar-slot');
+    slots.forEach((s, i) => {
+        const item = player.hotbar[i];
+        const iconDiv = s.querySelector('.slot-icon');
+        const durFill = s.querySelector('.durability-fill');
+        
+        if (item) {
+            iconDiv.innerText = item.icon;
+            s.setAttribute('data-has-tool', 'true');
+            if (item.durability !== Infinity) {
+                const pct = (item.durability / item.maxDurability) * 100;
+                durFill.style.width = pct + '%';
+                // Cambiar color segun durabilidad
+                if (pct < 25) durFill.style.background = '#e74c3c';
+                else if (pct < 50) durFill.style.background = '#f39c12';
+                else durFill.style.background = '#2ecc71';
+            } else {
+                s.setAttribute('data-has-tool', 'false');
+            }
+        } else {
+            iconDiv.innerText = '';
+            s.setAttribute('data-has-tool', 'false');
+        }
+    });
+}
+
 
 function updateInventoryUI() {
     document.getElementById('wood-count').innerText = player.inventory.wood; document.getElementById('stone-count').innerText = player.inventory.stone;
